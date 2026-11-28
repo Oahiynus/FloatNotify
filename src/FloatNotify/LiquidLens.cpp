@@ -29,7 +29,9 @@ struct SamplingWindow {
     int reason{-12};
     int sourceW{},sourceH{},w{},h{};
     float density{};
-    bool hud{};
+    bool hud{},prism{},needsLightInk{};
+    int maskW{},maskH{};
+    std::vector<unsigned char> inkMask;
     std::vector<Zone> zones;
     std::vector<Optics> map;
     Image raw,nearBlur,farBlur,scratch,out;
@@ -115,10 +117,40 @@ struct SamplingWindow {
             }
         }
     }
+    static float brightness(Pixel p){return .2126f*p.r+.7152f*p.g+.0722f*p.b;}
+    float nearLight(int x,int y) const {
+        return brightness(nearBlur[std::clamp(y,0,h-1)*w+std::clamp(x,0,w-1)]);
+    }
+    // A localized bright detail has dark material on two opposite sides.
+    // A straight window boundary has a bright side in both axes.
+    float flankingLight(int x,int y,int reach) const {
+        return std::min(std::max(nearLight(x-reach,y),nearLight(x+reach,y)),
+                        std::max(nearLight(x,y-reach),nearLight(x,y+reach)));
+    }
+    // Vote on underlying pixels, before blur spreads thin white glyphs over
+    // their neighbors. Sample at the same refracted position as the surface.
+    void sampleInk(){
+        maskW=(w+3)/4;maskH=(h+3)/4;
+        inkMask.resize(size_t(maskW)*maskH);needsLightInk=false;
+        int step=std::max(1,(int)std::round(3*density));
+        for(int y=0;y<maskH;++y)for(int x=0;x<maskW;++x){
+            const auto& m=map[((2*y+1)*h/(2*maskH))*w+(2*x+1)*w/(2*maskW)];
+            int sx=(int)m.x,sy=(int)m.y;
+            int darker=0;
+            for(int dy=-4;dy<=4;++dy)for(int dx=-4;dx<=4;++dx){
+                auto pixel=raw[std::clamp(sy+dy*step,0,h-1)*w+std::clamp(sx+dx*step,0,w-1)];
+                darker+=brightness(pixel)<122.f;
+            }
+            bool dark=darker>40;
+            inkMask[y*maskW+x]=dark?255:0;
+            needsLightInk|=dark;
+        }
+    }
     void render(){
         int nearRadius=std::max(1,(int)std::round(2.2f*density)),farRadius=std::max(1,(int)std::round(6*density));
         blurPass(raw,scratch,nearRadius,false);blurPass(scratch,nearBlur,nearRadius,true);
         blurPass(nearBlur,scratch,farRadius,false);blurPass(scratch,farBlur,farRadius,true);
+        int reach=std::max(1,(int)std::round(13*density));
         float luminance=0;int samples=0;
         for(size_t i=0;i<raw.size();i+=73){auto p=raw[i];luminance+=.2126f*p.r+.7152f*p.g+.0722f*p.b;++samples;}
         luminance/=samples;
@@ -127,13 +159,20 @@ struct SamplingWindow {
             const auto& m=map[i];int ix=(int)m.x,iy=(int)m.y,base=iy*w+ix;
             int nextX=std::min(1,w-1-ix),nextY=iy+1<h?w:0;
             float ax=m.x-ix,ay=m.y-iy;
-            float diff=unit((.08f+(.025f+.065f*(paper+dark))*m.tint+(.31f+.53f*paper+.25f*dark)*m.ink)*(1-.18f*m.rim));
+            float diff=prism?(.45f+.25f*m.tint)*(1-.45f*m.rim):unit((.08f+(.025f+.065f*(paper+dark))*m.tint+(.31f+.53f*paper+.25f*dark)*m.ink)*(1-.18f*m.rim));
             float medium=2*diff*(1-diff),soft=diff*diff,sharp=1-medium-soft;
             auto p=farBlur[base];float local=.2126f*p.r+.7152f*p.g+.0722f*p.b;
-            float veil=.035f+.455f*dark-.010f*paper+(.025f+.010f*dark)*m.tint;
-            float light=local+(248-local)*veil,lack=185-light;
-            float lift=(lack+std::sqrt(lack*lack+36))*.5f/std::max(35.f,248-light);
-            float milk=(veil+(1-veil)*(m.ink+.83f*dark*(1-m.ink))*std::min(.73f,lift))*(1-.115f*m.rim*(1-.75f*m.ink));
+            float milk,detailBase=0,compression=0;
+            if(prism){
+                milk=(.012f+.027f*m.tint)*(1-.12f*m.rim);
+                detailBase=flankingLight(ix,iy,reach);
+                compression=.91f*unit((138-detailBase)/50);
+            }else{
+                float veil=.035f+.455f*dark-.010f*paper+(.025f+.010f*dark)*m.tint;
+                float light=local+(248-local)*veil,lack=185-light;
+                float lift=(lack+std::sqrt(lack*lack+36))*.5f/std::max(35.f,248-light);
+                milk=(veil+(1-veil)*(m.ink+.83f*dark*(1-m.ink))*std::min(.73f,lift))*(1-.115f*m.rim*(1-.75f*m.ink));
+            }
             auto channel=[&](const Image& buf,int k){
                 const auto* a=reinterpret_cast<const unsigned char*>(&buf[base]);
                 const auto* b=reinterpret_cast<const unsigned char*>(&buf[base+nextY]);
@@ -143,20 +182,25 @@ struct SamplingWindow {
             for(int k=0;k<3;++k){
                 float c=sharp*channel(raw,k)+medium*channel(nearBlur,k)+soft*channel(farBlur,k);
                 c+=.045f*(c-local);
+                if(compression>0){
+                    // A monotone shoulder keeps the center of a bright stroke brighter than its edge.
+                    float excess=std::max(0.f,c-detailBase-8);
+                    c-=compression*excess*excess/(excess+23);
+                }
                 c=(c+((250-2*k)-c)*milk)*(1-m.shade);
                 dst[k]=(unsigned char)std::clamp(c+(255-c)*m.reflection+.5f,0.f,255.f);
             }
             dst[3]=255;
         }
     }
-    int frame(RECT rect,float dpi,bool compact,const Zone* bounds,int count){
+    int frame(RECT rect,float dpi,bool compact,bool nextPrism,const Zone* bounds,int count){
         int sw=rect.right-rect.left,sh=rect.bottom-rect.top;
         if(sw<=0||sh<=0||sw>8192||sh>8192||dpi<=0||count<0||count>2048)return -1;
         float den=std::min(1.35f,dpi);
         int nw=std::max(1,(int)std::round(sw*den/dpi)),nh=std::max(1,(int)std::round(sh*den/dpi));
         if(size_t(nw)*nh>2000000)return -1;
         bool resize=w!=nw||h!=nh,move=sourceW!=sw||sourceH!=sh;
-        bool rebuild=resize||den!=density||compact!=hud||count!=zones.size()||(count && std::memcmp(zones.data(),bounds,count*sizeof(Zone)));
+        bool rebuild=resize||den!=density||compact!=hud||prism!=nextPrism||count!=zones.size()||(count && std::memcmp(zones.data(),bounds,count*sizeof(Zone)));
         if(resize){
             w=nw;h=nh;size_t n=size_t(w)*h;
             for(auto buf:{&raw,&nearBlur,&farBlur,&scratch,&out})buf->resize(n);
@@ -168,7 +212,7 @@ struct SamplingWindow {
             if(!SetWindowPos(child,nullptr,0,0,sw,sh,SWP_NOACTIVATE|SWP_NOZORDER))return -1;
         }
         if(rebuild){
-            density=den;hud=compact;zones.clear();if(count)zones.assign(bounds,bounds+count);configureMap();
+            density=den;hud=compact;prism=nextPrism;zones.clear();if(count)zones.assign(bounds,bounds+count);configureMap();
         }
         changed=rebuild;received=false;
         if(!capture.usable())return -11;
@@ -178,7 +222,7 @@ struct SamplingWindow {
         if(!ok)return -11;
         if(!received)return reason;
         if(!changed)return 0;
-        render();return 1;
+        render();if(prism)sampleInk();return 1;
     }
 };
 }
@@ -186,7 +230,11 @@ extern "C" __declspec(dllexport) void* LiquidCreate(HWND card,int w,int h) noexc
     try{auto s=std::make_unique<SamplingWindow>();if(s->open(card,w,h))return s.release();}catch(...){}
     return nullptr;
 }
-extern "C" __declspec(dllexport) int LiquidFrame(SamplingWindow* s,int x,int y,int w,int h,float dpi,int hud,const Zone* bounds,int count,void** pixels,int* rw,int* rh) noexcept{
-    try{int result=s->frame({x,y,x+w,y+h},dpi,hud!=0,bounds,count);*pixels=s->out.data();*rw=s->w;*rh=s->h;return result;}catch(...){return -1;}
+extern "C" __declspec(dllexport) int LiquidFrame(SamplingWindow* s,int x,int y,int w,int h,float dpi,int flags,const Zone* bounds,int count,void** pixels,int* rw,int* rh) noexcept{
+    try{int result=s->frame({x,y,x+w,y+h},dpi,(flags&1)!=0,(flags&2)!=0,bounds,count);*pixels=s->out.data();*rw=s->w;*rh=s->h;return result;}catch(...){return -1;}
+}
+extern "C" __declspec(dllexport) const unsigned char* LiquidInkMask(SamplingWindow* s,int* w,int* h) noexcept{
+    *w=s->maskW;*h=s->maskH;
+    return s->prism && s->needsLightInk?s->inkMask.data():nullptr;
 }
 extern "C" __declspec(dllexport) void LiquidDestroy(SamplingWindow* s) noexcept{delete s;}

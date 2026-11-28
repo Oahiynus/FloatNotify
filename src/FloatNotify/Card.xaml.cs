@@ -26,6 +26,8 @@ internal partial class Card : Window, IDisposable
     readonly GlassSurface backdrop=new();
     readonly LiquidLens lens=new();
     readonly System.Windows.Threading.DispatcherTimer glassTimer=new(System.Windows.Threading.DispatcherPriority.Background);
+    GlassInk? glassInk;
+    bool UsesPixels => material is GlassMaterial.Liquid or GlassMaterial.Prism;
     bool lensFailed;
     int idleFrames;
     bool covered;
@@ -195,11 +197,13 @@ internal partial class Card : Window, IDisposable
     void ReleaseGlass()
     {
         glassTimer.Stop();
+        if(glassInk!=null){ (urgent?DialogFace:Hud).Effect=null;glassInk=null; }
         lens.Dispose();backdrop.Dispose();LiveBackdrop=false;
         GlassShell.Background=null;
     }
     void RestoreShell()
     {
+        if(glassInk!=null)(urgent?DialogFace:Hud).Effect=null;
         GlassShell.Background=(Brush)FindResource(material==GlassMaterial.Frosted?"FrostedFace":"LiquidFace");
         GlassShell.BorderThickness=new Thickness(1.3);
         GlassShell.Child.Visibility=Visibility.Visible;
@@ -207,10 +211,15 @@ internal partial class Card : Window, IDisposable
     void SyncGlass()
     {
         if(closed || !IsVisible || !IsLoaded || GlassShell.ActualWidth<1 || GlassShell.ActualHeight<1 || workArea.IsEmpty || positioning)return;
-        if(material==GlassMaterial.Liquid && !lensFailed){
+        if(UsesPixels && !lensFailed){
             if(covered && lens.Brush!=null)return;
-            int changed=lens.Draw(this,!urgent);
+            int changed=lens.Draw(this,!urgent,material==GlassMaterial.Prism);
             if(changed>=0){
+                if(changed>0 && material==GlassMaterial.Prism){
+                    var mask=lens.InkMask;
+                    if(mask!=null)(glassInk??=new GlassInk()).SetMask(mask);
+                    (urgent?DialogFace:Hud).Effect=mask==null?null:glassInk;
+                }
                 if(lens.Brush!=null && GlassShell.Background!=lens.Brush){
                     GlassShell.BorderThickness=new Thickness(0);
                     GlassShell.Child.Visibility=Visibility.Collapsed;
@@ -320,7 +329,7 @@ internal partial class Card : Window, IDisposable
     }
     public void RaisePassive(){
         Native.SetWindowPos(Handle,(IntPtr)(-1),0,0,0,0,0x13);
-        if(material!=GlassMaterial.Liquid || lensFailed)SyncGlass();
+        if(!UsesPixels || lensFailed)SyncGlass();
     }
     void OnUrgentKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {

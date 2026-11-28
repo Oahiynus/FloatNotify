@@ -108,7 +108,19 @@ html:has(#glass-answer-type-trial){scrollbar-gutter:stable}
 #glass-answer-type-trial [data-show="question"] .lens-footer{margin-top:14px}
 </style>
 <style>html,body{width:100%;height:100%;margin:0;overflow:hidden;font:14px "Segoe UI","Microsoft YaHei UI",sans-serif}html:has(#glass-answer-type-trial){scrollbar-gutter:auto}#glass-answer-type-trial{height:100%}#glass-answer-type-trial .lens-stage{height:100%;margin:0;border-radius:0}#glass-answer-type-trial .lens-card{font-family:"Segoe UI","Microsoft YaHei UI",sans-serif}#glass-answer-type-trial.system .lens-optics{display:none}#glass-answer-type-trial.system .lens-card{background:linear-gradient(135deg,#eef6ff80,#f1ecf870);backdrop-filter:blur(15px);box-shadow:inset 0 0 0 1px #ffffffad,0 10px 25px #26344b30}button,input,textarea{font:inherit}.lens-card [hidden]{display:none!important}@media(forced-colors:none){#glass-answer-type-trial .lens-answers label:has(:checked){border-color:#6892cf;background:linear-gradient(125deg,#f6faffdb,#daebffab);box-shadow:inset 0 1px 0 #ffffffe0,0 0 0 1px #2e5fa51a;color:#12385e}#glass-answer-type-trial .lens-answers input{accent-color:#205fb5}#glass-answer-type-trial .lens-editor:focus,#glass-answer-type-trial .lens-answers label:has(input:focus-visible){border-color:#4780c1;box-shadow:inset 0 1px 0 #fff8,0 0 0 2px #b5d2f1}}</style>
-</head><body><div id="glass-answer-type-trial" class="glass-answer-type-trial">
+<style>#glass-answer-type-trial.prism-ink .lens-content{filter:url(#prism-ink)}</style>
+</head><body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
+ <filter id="prism-ink" color-interpolation-filters="sRGB" primitiveUnits="objectBoundingBox" x="-20%" y="-30%" width="140%" height="160%">
+  <feImage id="ink-illumination" preserveAspectRatio="none" result="mask"/>
+  <feComponentTransfer in="mask" result="polarity"><feFuncA type="linear" slope="5" intercept="-2"/></feComponentTransfer>
+  <feColorMatrix in="SourceGraphic" values=".05984 -1.14432 -.11552 0 1.14  -.34016 -.74432 -.11552 0 1.14  -.34016 -1.14432 .28448 0 1.14  0 0 0 1 0" result="light"/>
+  <feComposite in="light" in2="polarity" operator="in" result="lit"/>
+  <feComposite in="SourceGraphic" in2="polarity" operator="out" result="unlit"/>
+  <feComposite in="lit" in2="unlit" operator="arithmetic" k2="1" k3="1"/>
+ </filter>
+</defs></svg>
+<div id="glass-answer-type-trial" class="glass-answer-type-trial">
   <div class="lens-stage viz-dotted-background" aria-label="可拖动的浅色玻璃提醒，使用示例桌面">
     <canvas class="lens-wall" aria-hidden="true"></canvas>
     <article class="lens-card" aria-label="浅色提醒外观样例">
@@ -291,9 +303,14 @@ function editor(c,w,h){
  c.font="14px Consolas, monospace";
  for(let i=0;i<13;i++){c.fillStyle="#748499";c.fillText(String(i+1).padStart(2,"0"),15,60+i*23);c.fillStyle=["#bdd4e5","#c6b8d9","#b6d9cc"][i%3];c.fillText(rows[i%rows.length],51,60+i*23);}
 }
+function split(c,w,h){
+ editor(c,w,h);
+ const edge=Math.round(w*.5);
+ c.save();c.beginPath();c.rect(edge,0,w-edge,h);c.clip();c.translate(edge,0);paper(c,w,h);c.restore();
+}
 function backdrop(){
  const w=wall.width,h=wall.height;
- wc.save();wc.scale(scale,scale);({paper,editor,silk}[scene])(wc,sw,sh);wc.restore();
+ wc.save();wc.scale(scale,scale);({paper,editor,silk,split}[scene])(wc,sw,sh);wc.restore();
  raw=wc.getImageData(0,0,w,h).data;
  const temp=document.createElement("canvas");temp.width=w;temp.height=h;
  const tc=temp.getContext("2d",{willReadFrequently:true});
@@ -352,9 +369,10 @@ function bezel(){
  const crystal=material!=="soft",roll=Math.min(crystal?26:24,ch*.27);
  const softAxis=v=>Math.log1p(Math.exp(clip(v/4,-60,60)))*4;
  const boxes=crystal?textZones():[];
- const clearerEdge=material==="rim",rimWidth=kind==="done"?8:12;
+ const clearerEdge=material==="rim"||material==="prism",rimWidth=kind==="done"?8:12;
  map={x:new Float32Array(n),y:new Float32Array(n),edge:new Float32Array(n),tint:new Float32Array(n),gloss:new Float32Array(n),lip:new Float32Array(n),type:new Float32Array(n),rim:new Float32Array(n)};
  map.fields=controlRims(w,h);
+ if(material==="prism")map.inkSamples=new Int32Array(Math.ceil(w/4)*Math.ceil(h/4));
  output=lc.createImageData(w,h);
  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
    const xx=(x+.5)/scale-cw/2,yy=(y+.5)/scale-ch/2;
@@ -426,6 +444,12 @@ function draw(){
  const crystal=material!=="soft",doc=scene==="paper",dark=scene==="editor",done=kind==="done";
  const strength=(crystal?(done?16:27):(done?11:19))*scale;
  const fields=map.fields,fieldBend=(crystal?10:7)*scale;
+ const reach=Math.max(1,Math.round(13*scale));
+ const nearLight=(x,y)=>{
+   const i=(clip(y,0,bh-1)*bw+clip(x,0,bw-1))*4;
+   return .2126*medium[i]+.7152*medium[i+1]+.0722*medium[i+2];
+ };
+ const prism=material==="prism",maskW=Math.ceil(w/4),maskH=Math.ceil(h/4);
  const tint=dark ? .78:doc ? .60:.53;
  const ox=Math.round(left*scale),oy=Math.round(top*scale),milkColor=[246,248,250];
  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
@@ -444,23 +468,34 @@ function draw(){
    const i01=(Math.min(iy+1,bh-1)*bw+ix)*4,i11=i01+(i10-i00);
    const w00=(1-ax)*(1-ay),w10=ax*(1-ay),w01=(1-ax)*ay,w11=ax*ay;
    const protect=map.type[i],rim=map.rim[i];
-   const diffusion=crystal?
+   if(prism){
+     const mx=Math.floor(x*maskW/w),my=Math.floor(y*maskH/h);
+     if(x===Math.floor((mx+.5)*w/maskW)&&y===Math.floor((my+.5)*h/maskH))map.inkSamples[my*maskW+mx]=iy*bw+ix;
+   }
+   const diffusion=prism ? (.45+.25*t)*(1-.45*rim) : crystal?
      (.08+(doc||dark ? .09:.025)*t+(doc ? .84 : dark ? .56 : .31)*protect)*(1-.18*rim):
      .11+.87*t;
    const midWeight=2*diffusion*(1-diffusion),softWeight=diffusion*diffusion,rawWeight=1-midWeight-softWeight;
    const incidence=nx*lightX+ny*lightY;
    const front=Math.max(0,incidence),back=Math.max(0,-incidence);
    let milk=(dark ? .31:.17)+t*tint;
-   let reflection,shade;
+   let reflection,shade,detailBase=0,compression=0;
    const localY=.2126*soft[i00]+.7152*soft[i00+1]+.0722*soft[i00+2];
    if(crystal){
-     const veil=dark ? .49:doc ? .025:.035;
-     const base=veil+t*(dark ? .035:.025);
-     const lightHere=localY+(248-localY)*base;
-     const lack=185-lightHere;
-     const lift=Math.max(0,(lack+Math.sqrt(lack*lack+36))*.5)/Math.max(35,248-lightHere);
-     const coverage=dark ? .83+.17*protect : protect;
-     milk=(base+(1-base)*coverage*Math.min(.73,lift))*(1-.115*rim*(1-.75*protect));
+     if(prism){
+       milk=(.012+.027*t)*(1-.12*rim);
+       detailBase=Math.min(Math.max(nearLight(ix-reach,iy),nearLight(ix+reach,iy)),
+                           Math.max(nearLight(ix,iy-reach),nearLight(ix,iy+reach)));
+       compression=.91*clip((138-detailBase)/50,0,1);
+     }else{
+       const veil=dark ? .49:doc ? .025:.035;
+       const base=veil+t*(dark ? .035:.025);
+       const lightHere=localY+(248-localY)*base;
+       const lack=185-lightHere;
+       const lift=Math.max(0,(lack+Math.sqrt(lack*lack+36))*.5)/Math.max(35,248-lightHere);
+       const coverage=dark ? .83+.17*protect : protect;
+       milk=(base+(1-base)*coverage*Math.min(.73,lift))*(1-.115*rim*(1-.75*protect));
+     }
      const lip=map.lip[i],shoulder=4*lip*(1-lip);
      reflection=clip(map.gloss[i]*(.12+1.10*front**5+.68*back**7)+.062*front**3*lip*rim,0,.95);
      shade=lip*(.023+.11*(1-Math.abs(incidence))**2)+.073*(.18+.82*back)*shoulder*rim;
@@ -479,12 +514,39 @@ function draw(){
      const far=soft[i00+k]*w00+soft[i10+k]*w10+soft[i01+k]*w01+soft[i11+k]*w11;
      let b=rawWeight*sharp+midWeight*near+softWeight*far;
      if(crystal)b+=.045*(b-localY);
+     if(compression>0){
+       const excess=Math.max(0,b-detailBase-8);
+       b-=compression*excess*excess/(excess+23);
+     }
      const color=(b+(milkColor[k]-b)*Math.min(.91,milk))*(1-shade);
      dst[i*4+k]=color+(255-color)*reflection;
    }
    dst[i*4+3]=255;
  }
- lc.putImageData(output,0,0);root.dataset.ready="";
+ lc.putImageData(output,0,0);if(prism)updatePrismInk();root.dataset.ready="";
+}
+const inkCanvas=document.createElement("canvas"),inkFilter=document.getElementById("ink-illumination");
+function updatePrismInk(){
+ const panel=card.querySelector('[data-show="'+kind+'"]'),box=panel.getBoundingClientRect(),face=card.getBoundingClientRect();
+ if(box.width<=0||box.height<=0)return;
+ inkCanvas.width=Math.ceil(lens.width/4);inkCanvas.height=Math.ceil(lens.height/4);
+ const ctx=inkCanvas.getContext("2d"),mask=ctx.createImageData(inkCanvas.width,inkCanvas.height);
+ const bw=wall.width,bh=wall.height,step=Math.max(1,Math.round(3*scale));
+ let needsLight=false;
+ for(let i=0;i<map.inkSamples.length;i++){
+   const pos=map.inkSamples[i],x=pos%bw,y=Math.floor(pos/bw);
+   let darker=0;
+   for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){
+     const j=(clip(y+dy*step,0,bh-1)*bw+clip(x+dx*step,0,bw-1))*4;
+     if(.2126*raw[j]+.7152*raw[j+1]+.0722*raw[j+2]<122)darker++;
+   }
+   if(darker>40){mask.data[i*4+3]=255;needsLight=true;}
+ }
+ root.classList.toggle("prism-ink",needsLight);
+ if(!needsLight)return;
+ ctx.putImageData(mask,0,0);
+ for(const [k,v] of Object.entries({x:(face.left-box.left)/box.width,y:(face.top-box.top)/box.height,width:face.width/box.width,height:face.height/box.height}))inkFilter.setAttribute(k,v);
+ inkFilter.setAttribute("href",inkCanvas.toDataURL());
 }
 function schedule(){if(!frame)frame=requestAnimationFrame(draw);}
 function aim(e){
@@ -514,6 +576,7 @@ window.renderPreview=({kind:nextKind,mat:nextMaterial,background:nextScene,rende
  root.dataset.kind=kind;
  root.dataset.material=material==="soft"?"soft":"crystal";
  root.classList.toggle("system",system);
+ root.classList.remove("prism-ink");
  resetPreview();size(true,backgroundChanged);
 };
 const ro=new ResizeObserver(()=>size());ro.observe(stage);ro.observe(card);
