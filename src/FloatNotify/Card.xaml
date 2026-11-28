@@ -37,6 +37,9 @@
   <LinearGradientBrush x:Key="PearlAnswerTint" StartPoint="0,0" EndPoint="0,1">
    <GradientStop Color="#25F9FCFF"/><GradientStop Color="#14D8E8F6" Offset=".56"/><GradientStop Color="#18ADCBE8" Offset="1"/>
   </LinearGradientBrush>
+  <Color x:Key="MoonAnswerColor">#FFDAE8F5</Color>
+  <SolidColorBrush x:Key="MoonAnswerGlass" Color="{StaticResource MoonAnswerColor}" Opacity=".73"/>
+  <SolidColorBrush x:Key="MoonAnswerTint" Color="{StaticResource MoonAnswerColor}" Opacity=".157"/>
   <!-- All three discs use the same drawing coordinates, including at fractional display scale. -->
   <DrawingBrush x:Key="CenteredAnswerMark" ViewboxUnits="Absolute" Viewbox="0,0,14,14">
    <DrawingBrush.Drawing><DrawingGroup>
@@ -58,7 +61,7 @@
      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="#53FFFFFF"/></Trigger>
      <Trigger Property="IsChecked" Value="True">
       <Setter TargetName="Row" Property="BorderBrush" Value="#6892CF"/>
-      <Setter TargetName="Row" Property="Background" Value="{StaticResource SelectedAnswerGlass}"/>
+      <Setter TargetName="Row" Property="Background" Value="{DynamicResource ActiveAnswerGlass}"/>
       <Setter Property="Foreground" Value="#12385E"/>
       <Setter TargetName="Circle" Property="Stroke" Value="#205FB5"/>
       <Setter TargetName="Circle" Property="Fill" Value="White"/>

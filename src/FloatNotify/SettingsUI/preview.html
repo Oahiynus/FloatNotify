@@ -112,6 +112,9 @@ html:has(#glass-answer-type-trial){scrollbar-gutter:stable}
 @media(forced-colors:none){
  #glass-answer-type-trial.accent-answer .lens-answers label:has(:checked){isolation:isolate;position:relative}
  #glass-answer-type-trial.accent-answer .lens-answers label:has(:checked)::before{content:"";position:absolute;inset:0;border-radius:inherit;background:#66a8f018;z-index:-1;pointer-events:none}
+ #glass-answer-type-trial.moon-answer{--moon-answer:218 232 245}
+ #glass-answer-type-trial.moon-answer .lens-answers label:has(:checked){background:rgb(var(--moon-answer) / 73%)}
+ #glass-answer-type-trial.moon-answer .lens-answers label:has(:checked)::before{background:rgb(var(--moon-answer) / 15.7%)}
  #glass-answer-type-trial.pearl-answer .lens-answers label:has(:checked)::before{background:linear-gradient(180deg,#f9fcff25,#d8e8f614 56%,#adcbe818)}
  #glass-answer-type-trial.accent-answer .lens-answers input:checked{appearance:none;border:0;border-radius:50%;background:radial-gradient(circle closest-side,#205fb5 0 calc(57.14% - .4px),white calc(57.14% + .4px) calc(85.71% - .4px),#205fb5 calc(85.71% + .4px))}
  #glass-answer-type-trial .crossing-glyph{filter:var(--cross-filter)}
@@ -180,7 +183,7 @@ const root=document.getElementById("glass-answer-type-trial");
 const stage=root.querySelector(".lens-stage"), card=root.querySelector(".lens-card");
 const wall=root.querySelector(".lens-wall"), lens=root.querySelector(".lens-optics");
 let kind,material,scene;
-function usesPaper(){return material==="paperInk"||material==="azureInk"||material==="pearlInk";}
+function usesPaper(){return material==="paperInk"||material==="azureInk"||material==="pearlInk"||material==="moonInk";}
 const code=root.querySelector(".lens-command"), fold=root.querySelector(".lens-fold");
 function setCodeExpanded(expanded){
  fold.setAttribute("aria-expanded",String(expanded));
@@ -866,8 +869,9 @@ window.renderPreview=({kind:nextKind,mat:nextMaterial,background:nextScene,rende
  root.dataset.material=material==="soft"?"soft":"crystal";
  root.classList.toggle("system",system);
  root.classList.toggle("tuned-text",usesPaper());
- root.classList.toggle("accent-answer",material==="azureInk"||material==="pearlInk");
+ root.classList.toggle("accent-answer",material==="azureInk"||material==="pearlInk"||material==="moonInk");
  root.classList.toggle("pearl-answer",material==="pearlInk");
+ root.classList.toggle("moon-answer",material==="moonInk");
  resetPreview();size(true,backgroundChanged);
 };
 const ro=new ResizeObserver(()=>size());ro.observe(stage);ro.observe(card);

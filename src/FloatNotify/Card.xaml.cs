@@ -28,7 +28,7 @@ internal partial class Card : Window, IDisposable
     readonly System.Windows.Threading.DispatcherTimer glassTimer=new(System.Windows.Threading.DispatcherPriority.Background);
     public static readonly DependencyProperty AccentAnswerProperty=DependencyProperty.Register(nameof(AccentAnswer),typeof(bool),typeof(Card));
     public bool AccentAnswer => (bool)GetValue(AccentAnswerProperty);
-    bool UsesFacetSurface => material is GlassMaterial.PaperInk or GlassMaterial.AzureInk or GlassMaterial.PearlInk;
+    bool UsesFacetSurface => material is GlassMaterial.PaperInk or GlassMaterial.AzureInk or GlassMaterial.PearlInk or GlassMaterial.MoonInk;
     bool UsesPixels => material==GlassMaterial.Liquid || UsesFacetSurface;
     LucentInk? lucentInk;
     bool lensFailed;
@@ -194,8 +194,11 @@ internal partial class Card : Window, IDisposable
     {
         ReleaseGlass();
         material=value;lensFailed=false;
-        SetValue(AccentAnswerProperty,value is GlassMaterial.AzureInk or GlassMaterial.PearlInk);
-        if(AccentAnswer)Resources["ActiveAnswerTint"]=FindResource(value==GlassMaterial.PearlInk?"PearlAnswerTint":"AzureAnswerTint");
+        Resources["ActiveAnswerGlass"]=FindResource(value==GlassMaterial.MoonInk?"MoonAnswerGlass":"SelectedAnswerGlass");
+        SetValue(AccentAnswerProperty,value is GlassMaterial.AzureInk or GlassMaterial.PearlInk or GlassMaterial.MoonInk);
+        if(AccentAnswer)Resources["ActiveAnswerTint"]=FindResource(value switch {
+            GlassMaterial.MoonInk=>"MoonAnswerTint",GlassMaterial.PearlInk=>"PearlAnswerTint",_=>"AzureAnswerTint"
+        });
         RestoreShell();
         SyncGlass();
     }

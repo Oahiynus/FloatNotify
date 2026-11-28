@@ -18,7 +18,7 @@ internal sealed class FacetFills(Card card) : IMultiValueConverter
     readonly Dictionary<Border,Fill> fills=new();
     readonly HashSet<Border> seen=new();
     readonly Brush normal=(Brush)card.FindResource("Lens");
-    readonly Brush selected=(Brush)card.FindResource("SelectedAnswerGlass");
+    readonly Brush selected=(Brush)card.FindResource("ActiveAnswerGlass");
     readonly Brush hover=Card.Paint("#53FFFFFF");
     ImageSource? source;
 
