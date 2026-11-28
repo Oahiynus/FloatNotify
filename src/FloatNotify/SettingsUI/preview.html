@@ -112,6 +112,7 @@ html:has(#glass-answer-type-trial){scrollbar-gutter:stable}
 @media(forced-colors:none){
  #glass-answer-type-trial.accent-answer .lens-answers label:has(:checked){isolation:isolate;position:relative}
  #glass-answer-type-trial.accent-answer .lens-answers label:has(:checked)::before{content:"";position:absolute;inset:0;border-radius:inherit;background:#66a8f018;z-index:-1;pointer-events:none}
+ #glass-answer-type-trial.pearl-answer .lens-answers label:has(:checked)::before{background:linear-gradient(180deg,#f9fcff25,#d8e8f614 56%,#adcbe818)}
  #glass-answer-type-trial.accent-answer .lens-answers input:checked{appearance:none;border:0;border-radius:50%;background:radial-gradient(circle closest-side,#205fb5 0 calc(57.14% - .4px),white calc(57.14% + .4px) calc(85.71% - .4px),#205fb5 calc(85.71% + .4px))}
  #glass-answer-type-trial .crossing-glyph{filter:var(--cross-filter)}
  #glass-answer-type-trial .facet-fill{background:transparent!important}
@@ -179,9 +180,7 @@ const root=document.getElementById("glass-answer-type-trial");
 const stage=root.querySelector(".lens-stage"), card=root.querySelector(".lens-card");
 const wall=root.querySelector(".lens-wall"), lens=root.querySelector(".lens-optics");
 let kind,material,scene;
-function usesPaper(){return material==="paperInk"||material==="azureInk";}
-function tunesText(){return material==="deepInk"||usesPaper();}
-function usesFacetSurface(){return material==="unlined"||tunesText();}
+function usesPaper(){return material==="paperInk"||material==="azureInk"||material==="pearlInk";}
 const code=root.querySelector(".lens-command"), fold=root.querySelector(".lens-fold");
 function setCodeExpanded(expanded){
  fold.setAttribute("aria-expanded",String(expanded));
@@ -246,7 +245,7 @@ const title=card.querySelector(".lens-hud h3");
 const answers=root.querySelector(".lens-answers"), answerInput=root.querySelector(".lens-editor");
 const send=root.querySelector(".lens-send"), receipt=root.querySelector(".lens-receipt"), originLink=root.querySelector(".lens-origin");
 function syncAnswer(){
- if(usesFacetSurface())schedule();
+ if(usesPaper())schedule();
  const restoreOrigin=originLink.hidden;
  receipt.textContent="";originLink.hidden=false;
  if(restoreOrigin)size(true);
@@ -380,7 +379,7 @@ function bezel(){
  const crystal=material!=="soft",roll=Math.min(crystal?26:24,ch*.27);
  const softAxis=v=>Math.log1p(Math.exp(clip(v/4,-60,60)))*4;
  const boxes=crystal?textZones():[];
- const clearerEdge=material==="rim"||usesFacetSurface(),rimWidth=kind==="done"?8:12;
+ const clearerEdge=material==="rim"||usesPaper(),rimWidth=kind==="done"?8:12;
  map={x:new Float32Array(n),y:new Float32Array(n),edge:new Float32Array(n),tint:new Float32Array(n),gloss:new Float32Array(n),lip:new Float32Array(n),type:new Float32Array(n),rim:new Float32Array(n)};
  map.fields=controlRims(w,h);
  output=lc.createImageData(w,h);
@@ -504,7 +503,7 @@ function draw(){
  const maskW=Math.ceil(w/4),maskH=Math.ceil(h/4);
  const tint=dark ? .78:doc ? .60:.53;
  const ox=Math.round(left*scale),oy=Math.round(top*scale),milkColor=[246,248,250];
- const facet=usesFacetSurface(),returned=new Float64Array(3);
+ const facet=usesPaper(),returned=new Float64Array(3);
  let hasNight=false,paperStrength=0,glyphs,fillAlpha;
  if(facet){
    ambient??=measureAmbient();
@@ -530,7 +529,7 @@ function draw(){
      if(hasNight)facetField??=resolveWindowEdges(bw,bh);
    }
  }
- const strokeSamples=tunesText()&&(hasNight||paperStrength)?new Int32Array(w*h):null;
+ const strokeSamples=usesPaper()&&(hasNight||paperStrength)?new Int32Array(w*h):null;
  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
    const nx=map.x[i],ny=map.y[i],e=map.edge[i],t=map.tint[i];
    let fx=clip(ox+x-nx*strength*e,0,bw-1),fy=clip(oy+y-ny*strength*e,0,bh-1);
@@ -799,7 +798,7 @@ function updateLucentInk(glyphs,w,h,fillAlpha,strokeSamples,paperStrength){
  if(!glyphs||(!fillAlpha&&!glyphs.some(value=>value))){clearFacetFills();unwrapTunedLabels();updateCrossFilters(null,null,null);return;}
  let marks;
  if(paperStrength)marks=paperCrossings(strokeSamples,paperStrength);
- else if(tunesText())marks=tunedGlyphImage(glyphs,w,h,strokeSamples);
+ else if(usesPaper())marks=tunedGlyphImage(glyphs,w,h,strokeSamples);
  else{
    inkCanvas.width=w;inkCanvas.height=h;
    const ctx=inkCanvas.getContext("2d"),image=ctx.createImageData(w,h);
@@ -815,8 +814,8 @@ function updateLucentInk(glyphs,w,h,fillAlpha,strokeSamples,paperStrength){
  // Only the ink of these elements samples the map. A checked row and the
  // command panel have light surfaces and keep their native foreground.
  const labels="h3,.lens-purpose,.lens-type span,.lens-done-status,.lens-location span,.lens-location code,.lens-answers label:not(:has(:checked)) span,.open-label,.open-short,.lens-receipt";
- if(tunesText())wrapTunedLabels(panel);
- const extra=(fillAlpha?",.lens-answers label:has(:checked) span,.lens-command":"")+(tunesText()?",[data-tuned-label],.lens-editor":"");
+ if(usesPaper())wrapTunedLabels(panel);
+ const extra=(fillAlpha?",.lens-answers label:has(:checked) span,.lens-command":"")+(usesPaper()?",[data-tuned-label],.lens-editor":"");
  if(fillAlpha)paintFacetFills(panel,face,fillAlpha,w,h);
  for(const el of panel.querySelectorAll(labels+extra)){
    const box=el.getBoundingClientRect();
@@ -858,16 +857,17 @@ window.renderPreview=({kind:nextKind,mat:nextMaterial,background:nextScene,rende
  const system=nextMaterial==="rim"&&renderer==="system";
  const backgroundChanged=scene!==nextScene;
  if(kind===nextKind&&material===nextMaterial&&!backgroundChanged&&root.classList.contains("system")===system)return;
- if(tunesText())updateCrossFilters(null,null,null);
- if(tunesText())unwrapTunedLabels();
- if(usesFacetSurface())clearFacetFills();
- if(usesFacetSurface())clearLucentInk();
+ if(usesPaper())updateCrossFilters(null,null,null);
+ if(usesPaper())unwrapTunedLabels();
+ if(usesPaper())clearFacetFills();
+ if(usesPaper())clearLucentInk();
  kind=nextKind;material=nextMaterial;scene=nextScene;
  root.dataset.kind=kind;
  root.dataset.material=material==="soft"?"soft":"crystal";
  root.classList.toggle("system",system);
- root.classList.toggle("tuned-text",tunesText());
- root.classList.toggle("accent-answer",material==="azureInk");
+ root.classList.toggle("tuned-text",usesPaper());
+ root.classList.toggle("accent-answer",material==="azureInk"||material==="pearlInk");
+ root.classList.toggle("pearl-answer",material==="pearlInk");
  resetPreview();size(true,backgroundChanged);
 };
 const ro=new ResizeObserver(()=>size());ro.observe(stage);ro.observe(card);

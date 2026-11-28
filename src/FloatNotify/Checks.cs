@@ -31,13 +31,11 @@ internal static class Checks
         Ok(response.Resolves(chat,[desktop]) && !response.Resolves(chat,[sessionRef with{Id="server/0"}]) &&
             !response.Resolves(chat,[desktop with{Id="other/0"}]),"desktop replies require the matching desktop instance and request");
         Ok(!response.Resolves(chat,aliases) && response.Resolves(chat,[desktop with{CallId="call"},sessionRef]),"legacy time-linked history cannot close a structured question on an unverified receipt");
-        foreach(var old in new[]{"prism","lucent","facet"})
-            Ok(GlassPreference.Parse(old)==GlassMaterial.Unlined,"retired glass preference "+old);
-        Ok(GlassPreference.Parse("clear-ink")==GlassMaterial.DeepInk && GlassPreference.Parse("overlap-ink")==GlassMaterial.DeepInk,"retired A and B follow D");
-        Ok(GlassPreference.Parse("cross-ink")==GlassMaterial.DeepInk,"retired C follows D");
+        foreach(var old in new[]{"prism","lucent","facet","unlined","clear-ink","overlap-ink","cross-ink","deep-ink"})
+            Ok(GlassPreference.Parse(old)==GlassMaterial.PaperInk,"retired glass preference follows E: "+old);
         Ok(GlassPreference.Parse("azure-ink")==GlassMaterial.AzureInk,"blue selected answers have a distinct appearance");
         Ok(GlassPreference.Parse("paper-ink")==GlassMaterial.PaperInk,"paper ink is a distinct appearance");
-        Ok(GlassPreference.Parse("deep-ink")==GlassMaterial.DeepInk,"deeper crossing ink is a distinct appearance");
+        Ok(GlassPreference.Parse("pearl-ink")==GlassMaterial.PearlInk,"pearl selected answers have a distinct appearance");
         CheckReleaseUpdates(Ok);
         CheckUpdateDownloads(Ok);
         CheckQuestionIdentity(chat,turn,Ok);

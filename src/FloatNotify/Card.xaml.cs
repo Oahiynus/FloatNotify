@@ -28,7 +28,7 @@ internal partial class Card : Window, IDisposable
     readonly System.Windows.Threading.DispatcherTimer glassTimer=new(System.Windows.Threading.DispatcherPriority.Background);
     public static readonly DependencyProperty AccentAnswerProperty=DependencyProperty.Register(nameof(AccentAnswer),typeof(bool),typeof(Card));
     public bool AccentAnswer => (bool)GetValue(AccentAnswerProperty);
-    bool UsesFacetSurface => material is GlassMaterial.Unlined or GlassMaterial.DeepInk or GlassMaterial.PaperInk or GlassMaterial.AzureInk;
+    bool UsesFacetSurface => material is GlassMaterial.PaperInk or GlassMaterial.AzureInk or GlassMaterial.PearlInk;
     bool UsesPixels => material==GlassMaterial.Liquid || UsesFacetSurface;
     LucentInk? lucentInk;
     bool lensFailed;
@@ -194,7 +194,8 @@ internal partial class Card : Window, IDisposable
     {
         ReleaseGlass();
         material=value;lensFailed=false;
-        SetValue(AccentAnswerProperty,value==GlassMaterial.AzureInk);
+        SetValue(AccentAnswerProperty,value is GlassMaterial.AzureInk or GlassMaterial.PearlInk);
+        if(AccentAnswer)Resources["ActiveAnswerTint"]=FindResource(value==GlassMaterial.PearlInk?"PearlAnswerTint":"AzureAnswerTint");
         RestoreShell();
         SyncGlass();
     }
@@ -216,7 +217,7 @@ internal partial class Card : Window, IDisposable
         if(closed || !IsVisible || !IsLoaded || GlassShell.ActualWidth<1 || GlassShell.ActualHeight<1 || workArea.IsEmpty || positioning)return;
         if(UsesPixels && !lensFailed){
             if(covered && lens.Brush!=null)return;
-            int changed=lens.Draw(this,!urgent,material,UsesFacetSurface);
+            int changed=lens.Draw(this,!urgent,UsesFacetSurface);
             if(changed>=0){
                 if(UsesFacetSurface){
                     if(lens.InkMask!=null)(lucentInk??=new()).Apply(this,urgent?DialogFace:Hud,lens.InkMask.ImageSource,lens.TextInk,lens.FillMask,lens.CrossingMask,lens.PaperFrame);

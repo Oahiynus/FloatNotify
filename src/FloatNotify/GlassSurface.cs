@@ -6,7 +6,7 @@ using Point = System.Windows.Point;
 
 namespace FloatNotify;
 
-internal enum GlassMaterial { Liquid, LiquidSystem, Frosted, Unlined, DeepInk, PaperInk, AzureInk }
+internal enum GlassMaterial { Liquid, LiquidSystem, Frosted, PaperInk, AzureInk, PearlInk }
 
 internal static class GlassPreference
 {
@@ -17,14 +17,14 @@ internal static class GlassPreference
         catch(Exception e) when(e is IOException or UnauthorizedAccessException){return GlassMaterial.Liquid;}
     }
     internal static GlassMaterial Parse(string value) => value.Trim() switch {
-        "clear-ink" or "overlap-ink" or "cross-ink" or "deep-ink"=>GlassMaterial.DeepInk, "paper-ink"=>GlassMaterial.PaperInk, "azure-ink"=>GlassMaterial.AzureInk,
-        "unlined" or "lucent" or "prism" or "facet"=>GlassMaterial.Unlined,
+        "unlined" or "lucent" or "prism" or "facet" or "clear-ink" or "overlap-ink" or "cross-ink" or "deep-ink" or "paper-ink"=>GlassMaterial.PaperInk,
+        "azure-ink"=>GlassMaterial.AzureInk, "pearl-ink"=>GlassMaterial.PearlInk,
         "frosted"=>GlassMaterial.Frosted, "liquid-system"=>GlassMaterial.LiquidSystem, _=>GlassMaterial.Liquid
     };
     public static void Write(GlassMaterial material)
     {
         Directory.CreateDirectory(Audit.Folder);
-        File.WriteAllText(path+".tmp",material switch {GlassMaterial.Unlined=>"unlined",GlassMaterial.PaperInk=>"paper-ink",GlassMaterial.AzureInk=>"azure-ink",GlassMaterial.DeepInk=>"deep-ink",GlassMaterial.Frosted=>"frosted",GlassMaterial.LiquidSystem=>"liquid-system",_=>"liquid"});
+        File.WriteAllText(path+".tmp",material switch {GlassMaterial.PaperInk=>"paper-ink",GlassMaterial.AzureInk=>"azure-ink",GlassMaterial.PearlInk=>"pearl-ink",GlassMaterial.Frosted=>"frosted",GlassMaterial.LiquidSystem=>"liquid-system",_=>"liquid"});
         File.Move(path+".tmp",path,true);
     }
 }

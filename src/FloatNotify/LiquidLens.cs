@@ -28,7 +28,7 @@ internal sealed class LiquidLens : IDisposable
     public ImageBrush? Brush { get; private set; }
     public void InvalidateLayout() => layoutDirty=true;
 
-    public int Draw(Card card, bool hud, GlassMaterial material, bool facet)
+    public int Draw(Card card, bool hud, bool facet)
     {
         var face=card.GlassShell;
         var dpi=VisualTreeHelper.GetDpi(face);
@@ -45,7 +45,7 @@ internal sealed class LiquidLens : IDisposable
         }
         var origin=face.PointToScreen(new Point());
         int changed=LiquidFrame(lens,(int)Math.Round(origin.X),(int)Math.Round(origin.Y),width,height,(float)dpi.DpiScaleX,
-            (hud?1:0) | (facet?12:0) | (material is GlassMaterial.PaperInk or GlassMaterial.AzureInk?16:0),zones,zones.Length,out var pixels,out int w,out int h);
+            (hud?1:0) | (facet?12|16:0),zones,zones.Length,out var pixels,out int w,out int h);
         if(changed<=0)return changed;
         if(image==null || image.PixelWidth!=w || image.PixelHeight!=h){
             image=new WriteableBitmap(w,h,96,96,PixelFormat.Bgra32,null);
@@ -65,23 +65,21 @@ internal sealed class LiquidLens : IDisposable
             var fill=LiquidFillMask(lens,out int paper);
             PaperFrame=paper!=0;
             FillMask.WritePixels(new Int32Rect(0,0,mw,mh),fill,checked(stride*mh),stride);
-            if(material is GlassMaterial.DeepInk or GlassMaterial.PaperInk or GlassMaterial.AzureInk){
-                var bounds=new Int32Rect(0,0,w,h);
-                if(PaperFrame)TextInk=null;
-                else{
-                    var ink=LiquidTextInk(lens,2,out int tw,out int th);
-                    if(ink==IntPtr.Zero || tw!=w || th!=h)return -1;
-                    if(TextInk==null || TextInk.PixelWidth!=w || TextInk.PixelHeight!=h)
-                        TextInk=new WriteableBitmap(w,h,96,96,PixelFormat.Bgra32,null);
-                    TextInk.WritePixels(bounds,ink,checked(w*h*4),w*4);
-                }
-                var crossings=LiquidCrossings(lens);
-                if(crossings==IntPtr.Zero)CrossingMask=null;
-                else{
-                    if(CrossingMask==null || CrossingMask.PixelWidth!=w || CrossingMask.PixelHeight!=h)
-                        CrossingMask=new WriteableBitmap(w,h,96,96,PixelFormat.Pbgra32,null);
-                    CrossingMask.WritePixels(bounds,crossings,checked(w*h*4),w*4);
-                }
+            var bounds=new Int32Rect(0,0,w,h);
+            if(PaperFrame)TextInk=null;
+            else{
+                var ink=LiquidTextInk(lens,2,out int tw,out int th);
+                if(ink==IntPtr.Zero || tw!=w || th!=h)return -1;
+                if(TextInk==null || TextInk.PixelWidth!=w || TextInk.PixelHeight!=h)
+                    TextInk=new WriteableBitmap(w,h,96,96,PixelFormat.Bgra32,null);
+                TextInk.WritePixels(bounds,ink,checked(w*h*4),w*4);
+            }
+            var crossings=LiquidCrossings(lens);
+            if(crossings==IntPtr.Zero)CrossingMask=null;
+            else{
+                if(CrossingMask==null || CrossingMask.PixelWidth!=w || CrossingMask.PixelHeight!=h)
+                    CrossingMask=new WriteableBitmap(w,h,96,96,PixelFormat.Pbgra32,null);
+                CrossingMask.WritePixels(bounds,crossings,checked(w*h*4),w*4);
             }
             inkMask.WritePixels(new Int32Rect(0,0,mw,mh),mask,checked(stride*mh),stride);
         }
