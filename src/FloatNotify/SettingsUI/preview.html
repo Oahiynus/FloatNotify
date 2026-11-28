@@ -192,6 +192,7 @@ const root=document.getElementById("glass-answer-type-trial");
 const stage=root.querySelector(".lens-stage"), card=root.querySelector(".lens-card");
 const wall=root.querySelector(".lens-wall"), lens=root.querySelector(".lens-optics");
 let kind,material,scene;
+function usesFacetSurface(){return material==="facet"||material==="unlined";}
 const code=root.querySelector(".lens-command"), fold=root.querySelector(".lens-fold");
 function setCodeExpanded(expanded){
  fold.setAttribute("aria-expanded",String(expanded));
@@ -256,7 +257,7 @@ const title=card.querySelector(".lens-hud h3");
 const answers=root.querySelector(".lens-answers"), answerInput=root.querySelector(".lens-editor");
 const send=root.querySelector(".lens-send"), receipt=root.querySelector(".lens-receipt"), originLink=root.querySelector(".lens-origin");
 function syncAnswer(){
- if(material==="lucent"||material==="facet")schedule();
+ if(material==="lucent"||usesFacetSurface())schedule();
  const restoreOrigin=originLink.hidden;
  receipt.textContent="";originLink.hidden=false;
  if(restoreOrigin)size(true);
@@ -390,7 +391,7 @@ function bezel(){
  const crystal=material!=="soft",roll=Math.min(crystal?26:24,ch*.27);
  const softAxis=v=>Math.log1p(Math.exp(clip(v/4,-60,60)))*4;
  const boxes=crystal?textZones():[];
- const clearerEdge=material==="rim"||material==="prism"||material==="lucent"||material==="facet",rimWidth=kind==="done"?8:12;
+ const clearerEdge=material==="rim"||material==="prism"||material==="lucent"||usesFacetSurface(),rimWidth=kind==="done"?8:12;
  map={x:new Float32Array(n),y:new Float32Array(n),edge:new Float32Array(n),tint:new Float32Array(n),gloss:new Float32Array(n),lip:new Float32Array(n),type:new Float32Array(n),rim:new Float32Array(n)};
  map.fields=controlRims(w,h);
  if(material==="prism")map.inkSamples=new Int32Array(Math.ceil(w/4)*Math.ceil(h/4));
@@ -520,7 +521,7 @@ function draw(){
  const prism=material==="prism",maskW=Math.ceil(w/4),maskH=Math.ceil(h/4);
  const tint=dark ? .78:doc ? .60:.53;
  const ox=Math.round(left*scale),oy=Math.round(top*scale),milkColor=[246,248,250];
- const facet=material==="facet",lucent=material==="lucent"||facet,returned=new Float64Array(3);
+ const facet=usesFacetSurface(),lucent=material==="lucent"||facet,returned=new Float64Array(3);
  let hasNight=false,glyphs,fillAlpha,brightDetails=0;
  if(lucent){
    ambient??=measureAmbient();
@@ -643,7 +644,7 @@ function draw(){
    }
    dst[i*4+3]=255;
  }
- lc.putImageData(output,0,0);if(prism)updatePrismInk();if(lucent)updateLucentInk(glyphs,maskW,maskH,fillAlpha,brightDetails*600>w*h);root.dataset.ready="";
+ lc.putImageData(output,0,0);if(prism)updatePrismInk();if(lucent)updateLucentInk(glyphs,maskW,maskH,fillAlpha,material==="facet"&&brightDetails*600>w*h);root.dataset.ready="";
 }
 const inkCanvas=document.createElement("canvas"),inkFilter=document.getElementById("ink-illumination");
 function updatePrismInk(){
@@ -760,8 +761,8 @@ window.renderPreview=({kind:nextKind,mat:nextMaterial,background:nextScene,rende
  const system=nextMaterial==="rim"&&renderer==="system";
  const backgroundChanged=scene!==nextScene;
  if(kind===nextKind&&material===nextMaterial&&!backgroundChanged&&root.classList.contains("system")===system)return;
- if(material==="facet")clearFacetFills();
- if(material==="lucent"||material==="facet")clearLucentInk();
+ if(usesFacetSurface())clearFacetFills();
+ if(material==="lucent"||usesFacetSurface())clearLucentInk();
  kind=nextKind;material=nextMaterial;scene=nextScene;
  root.dataset.kind=kind;
  root.dataset.material=material==="soft"?"soft":"crystal";
