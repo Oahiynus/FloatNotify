@@ -45,7 +45,7 @@ internal sealed class LiquidLens : IDisposable
         }
         var origin=face.PointToScreen(new Point());
         int changed=LiquidFrame(lens,(int)Math.Round(origin.X),(int)Math.Round(origin.Y),width,height,(float)dpi.DpiScaleX,
-            (hud?1:0) | (facet?12:0) | (material==GlassMaterial.PaperInk?16:0),zones,zones.Length,out var pixels,out int w,out int h);
+            (hud?1:0) | (facet?12:0) | (material is GlassMaterial.PaperInk or GlassMaterial.AzureInk?16:0),zones,zones.Length,out var pixels,out int w,out int h);
         if(changed<=0)return changed;
         if(image==null || image.PixelWidth!=w || image.PixelHeight!=h){
             image=new WriteableBitmap(w,h,96,96,PixelFormat.Bgra32,null);
@@ -65,7 +65,7 @@ internal sealed class LiquidLens : IDisposable
             var fill=LiquidFillMask(lens,out int paper);
             PaperFrame=paper!=0;
             FillMask.WritePixels(new Int32Rect(0,0,mw,mh),fill,checked(stride*mh),stride);
-            if(material is GlassMaterial.DeepInk or GlassMaterial.PaperInk){
+            if(material is GlassMaterial.DeepInk or GlassMaterial.PaperInk or GlassMaterial.AzureInk){
                 var bounds=new Int32Rect(0,0,w,h);
                 if(PaperFrame)TextInk=null;
                 else{

@@ -35,6 +35,7 @@ internal static class Checks
             Ok(GlassPreference.Parse(old)==GlassMaterial.Unlined,"retired glass preference "+old);
         Ok(GlassPreference.Parse("clear-ink")==GlassMaterial.DeepInk && GlassPreference.Parse("overlap-ink")==GlassMaterial.DeepInk,"retired A and B follow D");
         Ok(GlassPreference.Parse("cross-ink")==GlassMaterial.DeepInk,"retired C follows D");
+        Ok(GlassPreference.Parse("azure-ink")==GlassMaterial.AzureInk,"blue selected answers have a distinct appearance");
         Ok(GlassPreference.Parse("paper-ink")==GlassMaterial.PaperInk,"paper ink is a distinct appearance");
         Ok(GlassPreference.Parse("deep-ink")==GlassMaterial.DeepInk,"deeper crossing ink is a distinct appearance");
         CheckReleaseUpdates(Ok);

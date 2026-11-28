@@ -14,7 +14,7 @@
     <Copyright>Copyright (c) 2026 Oahiynus</Copyright>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>
-  <Target Name="BuildGlassBackdrop" BeforeTargets="PrepareForBuild" Inputs="GlassBackdrop.cpp;LiquidLens.cpp;GlassCapture.h;CrossingCoverage.hlsl;BuildGlass.cmd" Outputs="$(IntermediateOutputPath)glass\GlassBackdrop.dll;$(IntermediateOutputPath)glass\CrossingCoverage.ps">
+  <Target Name="BuildGlassBackdrop" BeforeTargets="PrepareForBuild" Inputs="GlassBackdrop.cpp;LiquidLens.cpp;GlassCapture.h;CrossingCoverage.hlsl;EditorInk.hlsl;BuildGlass.cmd" Outputs="$(IntermediateOutputPath)glass\GlassBackdrop.dll;$(IntermediateOutputPath)glass\CrossingCoverage.ps;$(IntermediateOutputPath)glass\EditorInk.ps">
     <Exec Command="&quot;$(MSBuildProjectDirectory)\BuildGlass.cmd&quot; &quot;$(MSBuildProjectDirectory)\$(IntermediateOutputPath)glass&quot;" />
   </Target>
   <ItemGroup>
@@ -24,6 +24,7 @@
     <Content Include="..\..\LICENSE;..\..\THIRD-PARTY-NOTICES.md" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\Notices\*.txt" Link="Notices\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <EmbeddedResource Include="$(IntermediateOutputPath)glass\CrossingCoverage.ps" LogicalName="FloatNotify.CrossingCoverage.ps" />
+    <EmbeddedResource Include="$(IntermediateOutputPath)glass\EditorInk.ps" LogicalName="FloatNotify.EditorInk.ps" />
     <EmbeddedResource Include="InstallUpdate.ps1" LogicalName="FloatNotify.InstallUpdate.ps1" />
     <Using Include="System.IO" />
     <None Update="Register.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />

@@ -33,11 +33,20 @@
   <LinearGradientBrush x:Key="SelectedAnswerGlass" StartPoint="0,0.15" EndPoint="1,0.85">
    <GradientStop Color="#DBF6FAFF"/><GradientStop Color="#ABDAEBFF" Offset="1"/>
   </LinearGradientBrush>
+  <!-- All three discs use the same drawing coordinates, including at fractional display scale. -->
+  <DrawingBrush x:Key="CenteredAnswerMark" ViewboxUnits="Absolute" Viewbox="0,0,14,14">
+   <DrawingBrush.Drawing><DrawingGroup>
+    <GeometryDrawing Brush="#205FB5"><GeometryDrawing.Geometry><EllipseGeometry Center="7,7" RadiusX="7" RadiusY="7"/></GeometryDrawing.Geometry></GeometryDrawing>
+    <GeometryDrawing Brush="White"><GeometryDrawing.Geometry><EllipseGeometry Center="7,7" RadiusX="6" RadiusY="6"/></GeometryDrawing.Geometry></GeometryDrawing>
+    <GeometryDrawing Brush="#205FB5"><GeometryDrawing.Geometry><EllipseGeometry Center="7,7" RadiusX="4" RadiusY="4"/></GeometryDrawing.Geometry></GeometryDrawing>
+   </DrawingGroup></DrawingBrush.Drawing>
+  </DrawingBrush>
   <Style x:Key="Option" TargetType="RadioButton">
    <Setter Property="MinHeight" Value="36"/><Setter Property="FontSize" Value="14"/><Setter Property="Margin" Value="0,0,0,6"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
     <Border x:Name="Row" CornerRadius="12" Background="{StaticResource Lens}" BorderThickness="1" BorderBrush="{StaticResource LensEdge}" Padding="11,7">
      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="14"/><ColumnDefinition/></Grid.ColumnDefinitions>
+      <Border x:Name="SelectionTint" Grid.ColumnSpan="2" Margin="-11,-7" CornerRadius="11" IsHitTestVisible="False" Background="#1866A8F0" Visibility="Collapsed"/>
       <StackPanel VerticalAlignment="Top" Margin="0,3,0,0"><Grid Width="14" Height="14"><Ellipse x:Name="Circle" Fill="#63FFFFFF" Stroke="#71838D"/><Ellipse x:Name="Dot" Width="8" Height="8" Fill="Transparent"/></Grid></StackPanel>
       <ContentPresenter Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="False"/>
      </Grid>
@@ -51,6 +60,15 @@
       <Setter TargetName="Circle" Property="Fill" Value="White"/>
       <Setter TargetName="Dot" Property="Fill" Value="#205FB5"/>
      </Trigger>
+     <MultiDataTrigger><MultiDataTrigger.Conditions>
+      <Condition Binding="{Binding IsChecked, RelativeSource={RelativeSource Self}}" Value="True"/>
+      <Condition Binding="{Binding AccentAnswer, RelativeSource={RelativeSource AncestorType=Window}}" Value="True"/>
+     </MultiDataTrigger.Conditions>
+      <Setter TargetName="SelectionTint" Property="Visibility" Value="Visible"/>
+      <Setter TargetName="Circle" Property="StrokeThickness" Value="0"/>
+      <Setter TargetName="Circle" Property="Fill" Value="{StaticResource CenteredAnswerMark}"/>
+      <Setter TargetName="Dot" Property="Visibility" Value="Hidden"/>
+     </MultiDataTrigger>
      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="#4780C1"/></Trigger>
     </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
   </Style>

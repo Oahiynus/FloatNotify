@@ -26,7 +26,9 @@ internal partial class Card : Window, IDisposable
     readonly GlassSurface backdrop=new();
     readonly LiquidLens lens=new();
     readonly System.Windows.Threading.DispatcherTimer glassTimer=new(System.Windows.Threading.DispatcherPriority.Background);
-    bool UsesFacetSurface => material is GlassMaterial.Unlined or GlassMaterial.DeepInk or GlassMaterial.PaperInk;
+    public static readonly DependencyProperty AccentAnswerProperty=DependencyProperty.Register(nameof(AccentAnswer),typeof(bool),typeof(Card));
+    public bool AccentAnswer => (bool)GetValue(AccentAnswerProperty);
+    bool UsesFacetSurface => material is GlassMaterial.Unlined or GlassMaterial.DeepInk or GlassMaterial.PaperInk or GlassMaterial.AzureInk;
     bool UsesPixels => material==GlassMaterial.Liquid || UsesFacetSurface;
     LucentInk? lucentInk;
     bool lensFailed;
@@ -192,6 +194,7 @@ internal partial class Card : Window, IDisposable
     {
         ReleaseGlass();
         material=value;lensFailed=false;
+        SetValue(AccentAnswerProperty,value==GlassMaterial.AzureInk);
         RestoreShell();
         SyncGlass();
     }

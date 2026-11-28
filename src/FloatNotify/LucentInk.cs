@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using RadioButton = System.Windows.Controls.RadioButton;
 using TextBox = System.Windows.Controls.TextBox;
@@ -16,6 +17,7 @@ internal sealed class LucentInk
 {
     sealed record Entry(DependencyProperty Property, object Original, ImageBrush Brush);
     FacetFills? fills;
+    EditorInk? editorInk;
     readonly List<StrokeCrossings> crossings=[];
     bool paperCrossings;
     readonly Dictionary<FrameworkElement,Entry> active=new();
@@ -24,6 +26,7 @@ internal sealed class LucentInk
     public void Apply(Card card, FrameworkElement panel, ImageSource source, ImageSource? textInk, ImageSource? fillMask, ImageSource? crossingMask, bool paperFrame)
     {
         visible.Clear();
+        bool editorSeen=false;
         if(fillMask!=null)(fills??=new FacetFills(card)).BeginFrame(fillMask);
         if(paperCrossings!=paperFrame){ClearCrossings();paperCrossings=paperFrame;}
         if(crossingMask!=null){
@@ -34,6 +37,7 @@ internal sealed class LucentInk
             foreach(var layer in crossings)layer.BeginFrame(crossingMask);
         }else ClearCrossings();
         Visit(panel);
+        if(!editorSeen){editorInk?.Dispose();editorInk=null;}
         foreach(var layer in crossings)layer.EndFrame();
         fills?.EndFrame();
         foreach(var element in active.Keys.Where(e=>!visible.Contains(e)).ToArray())Restore(element);
@@ -58,6 +62,11 @@ internal sealed class LucentInk
                     if(paperFrame){
                         // Paper keeps the original title, label and selected-option colours.
                         if(e is TextBlock or TextBox)foreach(var layer in crossings)layer.Visit(e,pos);
+                        return;
+                    }
+                    if(e is TextBox editor){
+                        (editorInk??=new(editor)).Apply(shell,(BitmapSource)ink);editorSeen=true;
+                        foreach(var layer in crossings)layer.Visit(editor,pos);
                         return;
                     }
                     var rect=new Rect(-pos.X,-pos.Y,shell.ActualWidth,shell.ActualHeight);
@@ -91,6 +100,7 @@ internal sealed class LucentInk
     }
     public void Clear(){
         ClearCrossings();
+        editorInk?.Dispose();editorInk=null;
         fills?.Clear();fills=null;
         foreach(var element in active.Keys.ToArray())Restore(element);
         visible.Clear();
