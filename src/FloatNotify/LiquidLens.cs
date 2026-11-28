@@ -18,6 +18,7 @@ internal sealed class LiquidLens : IDisposable
 
     IntPtr lens;
     WriteableBitmap? image,inkMask;
+    public bool PaperFrame {get;private set;}
     public WriteableBitmap? CrossingMask {get;private set;}
     public WriteableBitmap? TextInk {get;private set;}
     public WriteableBitmap? FillMask {get;private set;}
@@ -44,7 +45,7 @@ internal sealed class LiquidLens : IDisposable
         }
         var origin=face.PointToScreen(new Point());
         int changed=LiquidFrame(lens,(int)Math.Round(origin.X),(int)Math.Round(origin.Y),width,height,(float)dpi.DpiScaleX,
-            (hud?1:0) | (facet?12:0),zones,zones.Length,out var pixels,out int w,out int h);
+            (hud?1:0) | (facet?12:0) | (material==GlassMaterial.PaperInk?16:0),zones,zones.Length,out var pixels,out int w,out int h);
         if(changed<=0)return changed;
         if(image==null || image.PixelWidth!=w || image.PixelHeight!=h){
             image=new WriteableBitmap(w,h,96,96,PixelFormat.Bgra32,null);
@@ -53,7 +54,7 @@ internal sealed class LiquidLens : IDisposable
         image.WritePixels(new Int32Rect(0,0,w,h),pixels,checked(w*h*4),w*4);
         if(facet){
             var mask=LiquidInkMask(lens,out int mw,out int mh);
-            if(mask==IntPtr.Zero){InkMask=null;inkMask=null;TextInk=null;CrossingMask=null;FillMask=null;return 1;}
+            if(mask==IntPtr.Zero){PaperFrame=false;InkMask=null;inkMask=null;TextInk=null;CrossingMask=null;FillMask=null;return 1;}
             if(inkMask==null || inkMask.PixelWidth!=mw || inkMask.PixelHeight!=mh){
                 inkMask=new WriteableBitmap(mw,mh,96,96,PixelFormat.Bgra32,null);
                 InkMask=new ImageBrush(inkMask){Stretch=Stretch.Fill};
@@ -61,24 +62,25 @@ internal sealed class LiquidLens : IDisposable
             int stride=mw*(inkMask.Format.BitsPerPixel/8);
             if(FillMask==null || FillMask.PixelWidth!=mw || FillMask.PixelHeight!=mh)
                 FillMask=new WriteableBitmap(mw,mh,96,96,PixelFormat.Pbgra32,null);
-            var fill=LiquidFillMask(lens,out _);
+            var fill=LiquidFillMask(lens,out int paper);
+            PaperFrame=paper!=0;
             FillMask.WritePixels(new Int32Rect(0,0,mw,mh),fill,checked(stride*mh),stride);
-            if(material is GlassMaterial.OverlapInk or GlassMaterial.CrossInk or GlassMaterial.DeepInk){
-                bool crossingsEnabled=material is GlassMaterial.CrossInk or GlassMaterial.DeepInk;
-                var ink=LiquidTextInk(lens,crossingsEnabled?2:1,out int tw,out int th);
-                if(ink==IntPtr.Zero)return -1;
-                if(TextInk==null || TextInk.PixelWidth!=tw || TextInk.PixelHeight!=th)
-                    TextInk=new WriteableBitmap(tw,th,96,96,PixelFormat.Bgra32,null);
-                var bounds=new Int32Rect(0,0,tw,th);
-                TextInk.WritePixels(bounds,ink,checked(tw*th*4),tw*4);
-                if(crossingsEnabled){
-                    var crossings=LiquidCrossings(lens);
-                    if(crossings==IntPtr.Zero)CrossingMask=null;
-                    else{
-                        if(CrossingMask==null || CrossingMask.PixelWidth!=tw || CrossingMask.PixelHeight!=th)
-                            CrossingMask=new WriteableBitmap(tw,th,96,96,PixelFormat.Pbgra32,null);
-                        CrossingMask.WritePixels(bounds,crossings,checked(tw*th*4),tw*4);
-                    }
+            if(material is GlassMaterial.DeepInk or GlassMaterial.PaperInk){
+                var bounds=new Int32Rect(0,0,w,h);
+                if(PaperFrame)TextInk=null;
+                else{
+                    var ink=LiquidTextInk(lens,2,out int tw,out int th);
+                    if(ink==IntPtr.Zero || tw!=w || th!=h)return -1;
+                    if(TextInk==null || TextInk.PixelWidth!=w || TextInk.PixelHeight!=h)
+                        TextInk=new WriteableBitmap(w,h,96,96,PixelFormat.Bgra32,null);
+                    TextInk.WritePixels(bounds,ink,checked(w*h*4),w*4);
+                }
+                var crossings=LiquidCrossings(lens);
+                if(crossings==IntPtr.Zero)CrossingMask=null;
+                else{
+                    if(CrossingMask==null || CrossingMask.PixelWidth!=w || CrossingMask.PixelHeight!=h)
+                        CrossingMask=new WriteableBitmap(w,h,96,96,PixelFormat.Pbgra32,null);
+                    CrossingMask.WritePixels(bounds,crossings,checked(w*h*4),w*4);
                 }
             }
             inkMask.WritePixels(new Int32Rect(0,0,mw,mh),mask,checked(stride*mh),stride);
@@ -126,6 +128,6 @@ internal sealed class LiquidLens : IDisposable
     [DllImport("GlassBackdrop.dll")] static extern IntPtr LiquidInkMask(IntPtr lens,out int width,out int height);
     [DllImport("GlassBackdrop.dll")] static extern IntPtr LiquidTextInk(IntPtr lens,int overlap,out int width,out int height);
     [DllImport("GlassBackdrop.dll")] static extern IntPtr LiquidCrossings(IntPtr lens);
-    [DllImport("GlassBackdrop.dll")] static extern IntPtr LiquidFillMask(IntPtr lens,out int busy);
+    [DllImport("GlassBackdrop.dll")] static extern IntPtr LiquidFillMask(IntPtr lens,out int paper);
     [DllImport("GlassBackdrop.dll")] static extern void LiquidDestroy(IntPtr lens);
 }

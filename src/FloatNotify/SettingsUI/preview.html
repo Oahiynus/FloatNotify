@@ -176,8 +176,7 @@ const root=document.getElementById("glass-answer-type-trial");
 const stage=root.querySelector(".lens-stage"), card=root.querySelector(".lens-card");
 const wall=root.querySelector(".lens-wall"), lens=root.querySelector(".lens-optics");
 let kind,material,scene;
-function usesCrossings(){return material==="crossInk"||material==="deepInk";}
-function tunesText(){return material==="overlapInk"||usesCrossings();}
+function tunesText(){return material==="deepInk"||material==="paperInk";}
 function usesFacetSurface(){return material==="unlined"||tunesText();}
 const code=root.querySelector(".lens-command"), fold=root.querySelector(".lens-fold");
 function setCodeExpanded(expanded){
@@ -502,22 +501,32 @@ function draw(){
  const tint=dark ? .78:doc ? .60:.53;
  const ox=Math.round(left*scale),oy=Math.round(top*scale),milkColor=[246,248,250];
  const facet=usesFacetSurface(),returned=new Float64Array(3);
- let hasNight=false,glyphs,fillAlpha;
+ let hasNight=false,paperStrength=0,glyphs,fillAlpha;
  if(facet){
    ambient??=measureAmbient();
    let count=0,nightCells=0;
    const grid=Math.max(4,Math.round(8*scale));
    for(let y=0;y<h;y+=grid)for(let x=0;x<w;x+=grid){
-     if(ambient[clip(oy+y,0,bh-1)*bw+clip(ox+x,0,bw-1)]<170)nightCells++;
+     const field=ambient[clip(oy+y,0,bh-1)*bw+clip(ox+x,0,bw-1)];
+     if(field<170)nightCells++;
      count++;
    }
    hasNight=nightCells*100>=count;
-   if(hasNight){
-     glyphs=new Uint8ClampedArray(maskW*maskH);
-     if(facet){facetField??=resolveWindowEdges(bw,bh);fillAlpha=new Uint8ClampedArray(glyphs.length);}
+   if(!hasNight&&material==="paperInk"){
+     const at=(x,y)=>ambient[clip(oy+y,0,bh-1)*bw+clip(ox+x,0,bw-1)];
+     let floor=255;
+     for(let y=0;y<h;y+=grid)for(let x=0;x<w;x+=grid){
+       const x1=Math.min(x+grid,w-1),y1=Math.min(y+grid,h-1);
+       floor=Math.min(floor,Math.max(at(x,y),at(x1,y),at(x,y1),at(x1,y1)));
+     }
+     paperStrength=clip((floor-178)/42,0,1);
+   }
+   if(hasNight||paperStrength){
+     glyphs=new Uint8ClampedArray(maskW*maskH);fillAlpha=new Uint8ClampedArray(glyphs.length);
+     if(hasNight)facetField??=resolveWindowEdges(bw,bh);
    }
  }
- const strokeSamples=usesCrossings()&&hasNight?new Int32Array(w*h):null;
+ const strokeSamples=tunesText()&&(hasNight||paperStrength)?new Int32Array(w*h):null;
  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
    const nx=map.x[i],ny=map.y[i],e=map.edge[i],t=map.tint[i];
    let fx=clip(ox+x-nx*strength*e,0,bw-1),fy=clip(oy+y-ny*strength*e,0,bh-1);
@@ -540,11 +549,11 @@ function draw(){
    const edge=hasNight?facetField.edge[iy*bw+ix]:0;
    let night=clip((170-field)/54,0,1);
    night=night*night*(3-2*night);
-   if(hasNight){
+   if(glyphs){
      const mx=Math.floor(x*maskW/w),my=Math.floor(y*maskH/h);
      if(x===Math.floor((mx+.5)*w/maskW)&&y===Math.floor((my+.5)*h/maskH)){
        glyphs[my*maskW+mx]=255*clip((139-field)/14,0,1);
-       fillAlpha[my*maskW+mx]=255*(1-.84*night);
+       fillAlpha[my*maskW+mx]=255*(1-.84*night-.50*paperStrength);
      }
    }
    let diffusion=crystal?
@@ -557,6 +566,7 @@ function draw(){
      diffusion=day+night*(nightDiff*(1-.18*rim)-day);
      diffusion+=edge*(.05-diffusion);
    }
+   if(paperStrength)diffusion+=paperStrength*(1-rim)*(.10+.24*protect-diffusion);
    const midWeight=2*diffusion*(1-diffusion),softWeight=diffusion*diffusion,rawWeight=1-midWeight-softWeight;
    const incidence=nx*lightX+ny*lightY;
    const front=Math.max(0,incidence),back=Math.max(0,-incidence);
@@ -581,6 +591,7 @@ function draw(){
        milk=day+night*(nightMilk-day);
        milk*=1-.80*edge;
      }
+     if(paperStrength)milk+=paperStrength*(1-rim)*(.010+.012*t-milk);
      const lip=map.lip[i],shoulder=4*lip*(1-lip);
      reflection=clip(map.gloss[i]*(.12+1.10*front**5+.68*back**7)+.062*front**3*lip*rim,0,.95);
      shade=lip*(.023+.11*(1-Math.abs(incidence))**2)+.073*(.18+.82*back)*shoulder*rim;
@@ -612,7 +623,7 @@ function draw(){
    }
    dst[i*4+3]=255;
  }
- lc.putImageData(output,0,0);if(facet)updateLucentInk(glyphs,maskW,maskH,fillAlpha,strokeSamples);root.dataset.ready="";
+ lc.putImageData(output,0,0);if(facet)updateLucentInk(glyphs,maskW,maskH,fillAlpha,strokeSamples,paperStrength);root.dataset.ready="";
 }
 const inkCanvas=document.createElement("canvas");
 // Read the already refracted glass, so the lift follows the printed stroke at
@@ -656,6 +667,24 @@ function tunedGlyphImage(mask,mw,mh,strokeSamples){
  ctx.putImageData(image,0,0);
  return marks?.some(a=>a)?marks:null;
 }
+function paperCrossings(samples,strength){
+ const w=lens.width,h=lens.height,bw=wall.width,bh=wall.height;
+ const reach=Math.max(2,Math.round(4*scale)),marks=new Uint8ClampedArray(w*h);
+ const luma=(buf,i)=>.2126*buf[4*i]+.7152*buf[4*i+1]+.0722*buf[4*i+2];
+ function valley(buf,x,y,width,height){
+   const at=(u,v)=>luma(buf,clip(v,0,height-1)*width+clip(u,0,width-1));
+   const sides=Math.max(Math.min(at(x-reach,y),at(x+reach,y)),Math.min(at(x,y-reach),at(x,y+reach)));
+   return clip((sides-at(x,y)-18)/65,0,1);
+ }
+ const glass=output.data;
+ for(let i=0;i<marks.length;i++){
+   const weight=clip((202-luma(glass,i))/74,0,1);
+   if(!weight)continue;
+   const pos=samples[i];
+   marks[i]=255*strength*weight*valley(glass,i%w,Math.floor(i/w),w,h)*valley(raw,pos%bw,Math.floor(pos/bw),bw,bh);
+ }
+ return marks.some(a=>a)?marks:null;
+}
 const crossCanvas=document.createElement("canvas"),crossFilters=new Map();
 let nextCrossId=0;
 function clearCrossFilter(el){
@@ -664,7 +693,7 @@ function clearCrossFilter(el){
  filter.remove();crossFilters.delete(el);
  el.classList.remove("crossing-glyph");el.style.removeProperty("--cross-filter");
 }
-function updateCrossFilters(panel,face,marks){
+function updateCrossFilters(panel,face,marks,paper=false){
  if(!marks){for(const el of crossFilters.keys())clearCrossFilter(el);return;}
  const w=lens.width,h=lens.height;
  crossCanvas.width=w;crossCanvas.height=h;
@@ -672,7 +701,7 @@ function updateCrossFilters(panel,face,marks){
  for(let i=0;i<marks.length;i++)image.data[4*i+3]=marks[i];
  ctx.putImageData(image,0,0);
  const href=crossCanvas.toDataURL(),active=new Set();
- for(const el of panel.querySelectorAll(".lucent-glyph")){
+ for(const el of panel.querySelectorAll(".lucent-glyph,.paper-run")){
    const box=el.getBoundingClientRect();
    if(!box.width||!box.height)continue;
    const x=box.left-face.left,y=box.top-face.top;
@@ -685,17 +714,19 @@ function updateCrossFilters(panel,face,marks){
    for(let row=top;row<bottom&&!hit;row++)hit=marks.subarray(row*w+left,row*w+right).some(a=>a);
    if(!hit)continue;
    let filter=crossFilters.get(el);
+   if(filter&&filter.dataset.paper!==String(paper)){clearCrossFilter(el);filter=null;}
    if(!filter){
      filter=document.createElementNS("http://www.w3.org/2000/svg","filter");
      filter.id="stroke-crossing-"+(++nextCrossId);
      filter.setAttribute("primitiveUnits","objectBoundingBox");filter.setAttribute("color-interpolation-filters","sRGB");
-     const deeper=material==="deepInk";
+     filter.dataset.paper=String(paper);
+     const deeper=!paper;
      const undercoat=deeper?'<feFlood flood-color="#15283c" flood-opacity=".36"/><feComposite in2="feather" operator="in" result="undercoat"/>':'';
      filter.innerHTML=`<feImage preserveAspectRatio="none" result="marks"/>
        <feComposite in="SourceAlpha" in2="marks" operator="in" result="cross"/>
-       <feGaussianBlur in="cross"/><feComponentTransfer><feFuncA type="gamma" amplitude="1" exponent=".5" offset="0"/></feComponentTransfer>
+       <feGaussianBlur in="cross"/><feComponentTransfer><feFuncA type="gamma" amplitude="1" exponent="${paper?'.25':'.5'}" offset="0"/></feComponentTransfer>
        <feComposite in2="marks" operator="in" result="feather"/>
-       <feFlood flood-color="#15283c" flood-opacity=".80"/><feComposite in2="feather" operator="in" result="base"/>
+       <feFlood flood-color="${paper?'#faf9f6':'#15283c'}" flood-opacity="${paper?'.90':'.80'}"/><feComposite in2="feather" operator="in" result="base"/>
        ${undercoat}<feMerge>${deeper?'<feMergeNode in="undercoat"/>':''}<feMergeNode in="base"/><feMergeNode in="SourceGraphic"/></feMerge>`;
      document.querySelector("svg defs").append(filter);crossFilters.set(el,filter);
    }
@@ -753,17 +784,18 @@ function paintFacetFills(panel,face,alpha,w,h){
  }
 }
 function clearLucentInk(){
- card.querySelectorAll(".lucent-glyph,.lucent-light").forEach(el=>{
-   el.classList.remove("lucent-glyph","lucent-light");
+ card.querySelectorAll(".lucent-glyph,.lucent-light,.paper-run").forEach(el=>{
+   el.classList.remove("lucent-glyph","lucent-light","paper-run");
    el.style.removeProperty("--glyph-origin");
  });
  card.style.removeProperty("--glyph-map");card.style.removeProperty("--glyph-size");
 }
-function updateLucentInk(glyphs,w,h,fillAlpha,strokeSamples){
+function updateLucentInk(glyphs,w,h,fillAlpha,strokeSamples,paperStrength){
  clearLucentInk();
  if(!glyphs||(!fillAlpha&&!glyphs.some(value=>value))){clearFacetFills();unwrapTunedLabels();updateCrossFilters(null,null,null);return;}
  let marks;
- if(tunesText())marks=tunedGlyphImage(glyphs,w,h,strokeSamples);
+ if(paperStrength)marks=paperCrossings(strokeSamples,paperStrength);
+ else if(tunesText())marks=tunedGlyphImage(glyphs,w,h,strokeSamples);
  else{
    inkCanvas.width=w;inkCanvas.height=h;
    const ctx=inkCanvas.getContext("2d"),image=ctx.createImageData(w,h);
@@ -774,7 +806,7 @@ function updateLucentInk(glyphs,w,h,fillAlpha,strokeSamples){
    ctx.putImageData(image,0,0);
  }
  const face=card.getBoundingClientRect(),panel=card.querySelector('[data-show="'+kind+'"]');
- card.style.setProperty("--glyph-map","url("+inkCanvas.toDataURL()+")");
+ if(!paperStrength)card.style.setProperty("--glyph-map","url("+inkCanvas.toDataURL()+")");
  card.style.setProperty("--glyph-size",face.width+"px "+face.height+"px");
  // Only the ink of these elements samples the map. A checked row and the
  // command panel have light surfaces and keep their native foreground.
@@ -785,10 +817,11 @@ function updateLucentInk(glyphs,w,h,fillAlpha,strokeSamples){
  for(const el of panel.querySelectorAll(labels+extra)){
    const box=el.getBoundingClientRect();
    if(!box.width)continue;
+   if(paperStrength){el.classList.add("paper-run");continue;}
    el.style.setProperty("--glyph-origin",(face.left-box.left)+"px "+(face.top-box.top)+"px");
    el.classList.add("lucent-glyph");
  }
- if(marks||crossFilters.size)updateCrossFilters(panel,face,marks);
+ if(marks||crossFilters.size)updateCrossFilters(panel,face,marks,!!paperStrength);
  for(const el of panel.querySelectorAll(".lens-type,.glass-action,.split-action button,.lens-editor"+(fillAlpha?",.lens-shell,.lens-fold":""))){
    const box=el.getBoundingClientRect();
    const lead=el.matches(".lens-editor,.lens-type")?12:box.width/2;
@@ -821,7 +854,7 @@ window.renderPreview=({kind:nextKind,mat:nextMaterial,background:nextScene,rende
  const system=nextMaterial==="rim"&&renderer==="system";
  const backgroundChanged=scene!==nextScene;
  if(kind===nextKind&&material===nextMaterial&&!backgroundChanged&&root.classList.contains("system")===system)return;
- if(usesCrossings())updateCrossFilters(null,null,null);
+ if(tunesText())updateCrossFilters(null,null,null);
  if(tunesText())unwrapTunedLabels();
  if(usesFacetSurface())clearFacetFills();
  if(usesFacetSurface())clearLucentInk();

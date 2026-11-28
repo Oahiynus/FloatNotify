@@ -30,7 +30,8 @@ struct SamplingWindow {
     int reason{-12};
     int sourceW{},sourceH{},w{},h{};
     float density{};
-    bool hud{},facet{},needsLightInk{},busyBackdrop{};
+    bool hud{},facet{},paperInk{},needsLightInk{};
+    float paperStrength{};
     std::vector<float> ambient,windowEdge;
     Image fillMask;
     int maskW{},maskH{};
@@ -138,7 +139,22 @@ struct SamplingWindow {
             std::nth_element(patch.begin(),patch.begin()+24,patch.end());
             levels[y*cols+x]=patch[24];nightCells+=patch[24]<170;
         }
-        if(nightCells*100<cols*rows)return false;
+        paperStrength=0;
+        if(nightCells*100<cols*rows){
+            // A sheet with printed strokes has bright neighbourhood medians.
+            // Fade in only when the entire sampled field clears the window-edge range.
+            if(paperInk){
+                // A dense printed character can lower one median. A real dark
+                // surface also lowers its neighbouring patches.
+                float floor=255;
+                for(int y=0;y+1<rows;++y)for(int x=0;x+1<cols;++x){
+                    int i=y*cols+x;
+                    floor=std::min(floor,std::max({levels[i],levels[i+1],levels[i+cols],levels[i+cols+1]}));
+                }
+                paperStrength=unit((floor-178)/42);
+            }
+            return false;
+        }
         ambient.resize(size_t(w)*h);
         for(int y=0;y<h;++y)for(int x=0;x<w;++x){
             int i=(y/grid)*cols+x/grid;
@@ -177,18 +193,18 @@ struct SamplingWindow {
         return t*t*(3-2*t);
     }
     void lucentInk(bool night){
-        needsLightInk=false;
-        if(!night)return;
+        needsLightInk=paperStrength>0;
+        if(!night && !needsLightInk)return;
         maskW=(w+3)/4;maskH=(h+3)/4;glyphInk.resize(size_t(maskW)*maskH);
         fillMask.resize(glyphInk.size());
         for(int y=0;y<maskH;++y)for(int x=0;x<maskW;++x){
             const auto& m=map[((2*y+1)*h/(2*maskH))*w+(2*x+1)*w/(2*maskW)];
-            float field=ambient[int(m.y)*w+int(m.x)];
+            float field=night?ambient[int(m.y)*w+int(m.x)]:255;
             float t=unit((139-field)/14);
             glyphInk[y*maskW+x]={(unsigned char)(48+201*t),(unsigned char)(37+209*t),(unsigned char)(24+217*t),255};
             needsLightInk|=t>0;
             {
-                auto alpha=(unsigned char)std::round(255*(1-.84f*nightWeight(field)));
+                auto alpha=(unsigned char)std::round(255*(1-.84f*nightWeight(field)-.50f*paperStrength));
                 fillMask[y*maskW+x]={alpha,alpha,alpha,alpha};
                 needsLightInk|=alpha<255;
             }
@@ -248,6 +264,26 @@ struct SamplingWindow {
             }
         }
     }
+    // Look for thin dark print with lighter neighbours on both sides, in both
+    // the captured page and the refracted glass. Broad coloured areas and edges
+    // are left alone. The compositor clips these marks to live letter shapes.
+    void paperCrossings(){
+        crossingMask.resize(out.size());hasCrossings=false;
+        int reach=std::max(2,(int)std::round(4*density));
+        auto valley=[&](const Image& buf,int x,int y){
+            auto sample=[&](int u,int v){return brightness(buf[std::clamp(v,0,h-1)*w+std::clamp(u,0,w-1)]);};
+            float sides=std::max(std::min(sample(x-reach,y),sample(x+reach,y)),
+                                 std::min(sample(x,y-reach),sample(x,y+reach)));
+            return unit((sides-sample(x,y)-18)/65);
+        };
+        for(int y=0;y<h;++y)for(int x=0;x<w;++x){
+            int i=y*w+x;auto& m=map[i];
+            float mark=unit((202-brightness(out[i]))/74)*valley(out,x,y);
+            if(mark>0)mark*=valley(raw,int(m.x),int(m.y))*paperStrength;
+            auto a=(unsigned char)std::round(255*mark);
+            crossingMask[i]={a,a,a,a};hasCrossings|=a!=0;
+        }
+    }
     void render(){
         int nearRadius=std::max(1,(int)std::round(2.2f*density)),farRadius=std::max(1,(int)std::round(6*density));
         blurPass(raw,scratch,nearRadius,false);blurPass(scratch,nearBlur,nearRadius,true);
@@ -257,7 +293,6 @@ struct SamplingWindow {
         luminance/=samples;
         float dark=unit((123-luminance)/62),paper=unit((luminance-198)/34);
         bool hasNight=facet && measureAmbient();
-        size_t brightDetails=0;
         if(hasNight)resolveWindowEdges();
         for(size_t i=0;i<map.size();++i){
             const auto& m=map[i];int ix=(int)m.x,iy=(int)m.y,base=iy*w+ix;
@@ -273,6 +308,7 @@ struct SamplingWindow {
                 diff=dayDiff+night*(nightDiff*(1-.18f*m.rim)-dayDiff);
                 diff+=windowEdge[base]*(.05f-diff);
             }
+            if(paperStrength>0)diff+=paperStrength*(1-m.rim)*(.10f+.24f*m.ink-diff);
             float medium=2*diff*(1-diff),soft=diff*diff,sharp=1-medium-soft;
             auto p=farBlur[base];float local=.2126f*p.r+.7152f*p.g+.0722f*p.b;
             float milk;
@@ -292,6 +328,7 @@ struct SamplingWindow {
                 milk=dayMilk+night*(nightMilk-dayMilk);
                 milk*=1-.80f*windowEdge[base];
             }
+            if(paperStrength>0)milk+=paperStrength*(1-m.rim)*(.010f+.012f*m.tint-milk);
             auto channel=[&](const Image& buf,int k){
                 const auto* a=reinterpret_cast<const unsigned char*>(&buf[base]);
                 const auto* b=reinterpret_cast<const unsigned char*>(&buf[base+nextY]);
@@ -306,7 +343,6 @@ struct SamplingWindow {
             if(night>0){
                 float luma=.0722f*returned[0]+.7152f*returned[1]+.2126f*returned[2];
                 float excess=std::max(0.f,luma-ambient[base]-14);
-                if(night>.65f && luma-ambient[base]>60)++brightDetails;
                 float protection=.13f+.20f*m.ink*m.ink;
                 shoulder=night*protection*excess/(excess+12);
                 backgroundScale=std::min(1.f,ambient[base]/std::max(local,1.f));
@@ -323,17 +359,17 @@ struct SamplingWindow {
             }
             dst[3]=255;
         }
-        busyBackdrop=hasNight && brightDetails*600>map.size();
+        if(paperStrength>0)paperCrossings();
         if(facet)lucentInk(hasNight);
     }
-    int frame(RECT rect,float dpi,bool compact,bool nextFacet,const Zone* bounds,int count){
+    int frame(RECT rect,float dpi,bool compact,bool nextFacet,bool nextPaper,const Zone* bounds,int count){
         int sw=rect.right-rect.left,sh=rect.bottom-rect.top;
         if(sw<=0||sh<=0||sw>8192||sh>8192||dpi<=0||count<0||count>2048)return -1;
         float den=std::min(1.35f,dpi);
         int nw=std::max(1,(int)std::round(sw*den/dpi)),nh=std::max(1,(int)std::round(sh*den/dpi));
         if(size_t(nw)*nh>2000000)return -1;
         bool resize=w!=nw||h!=nh,move=sourceW!=sw||sourceH!=sh;
-        bool rebuild=resize||den!=density||compact!=hud||facet!=nextFacet||count!=zones.size()||(count && std::memcmp(zones.data(),bounds,count*sizeof(Zone)));
+        bool rebuild=resize||den!=density||compact!=hud||facet!=nextFacet||paperInk!=nextPaper||count!=zones.size()||(count && std::memcmp(zones.data(),bounds,count*sizeof(Zone)));
         if(resize){
             w=nw;h=nh;size_t n=size_t(w)*h;
             for(auto buf:{&raw,&nearBlur,&farBlur,&scratch,&out})buf->resize(n);
@@ -345,7 +381,7 @@ struct SamplingWindow {
             if(!SetWindowPos(child,nullptr,0,0,sw,sh,SWP_NOACTIVATE|SWP_NOZORDER))return -1;
         }
         if(rebuild){
-            density=den;hud=compact;facet=nextFacet;zones.clear();if(count)zones.assign(bounds,bounds+count);configureMap();
+            density=den;hud=compact;facet=nextFacet;paperInk=nextPaper;paperStrength=0;zones.clear();if(count)zones.assign(bounds,bounds+count);configureMap();
         }
         changed=rebuild;received=false;
         if(!capture.usable())return -11;
@@ -364,7 +400,7 @@ extern "C" __declspec(dllexport) void* LiquidCreate(HWND card,int w,int h) noexc
     return nullptr;
 }
 extern "C" __declspec(dllexport) int LiquidFrame(SamplingWindow* s,int x,int y,int w,int h,float dpi,int flags,const Zone* bounds,int count,void** pixels,int* rw,int* rh) noexcept{
-    try{int result=s->frame({x,y,x+w,y+h},dpi,(flags&1)!=0,(flags&8)!=0,bounds,count);*pixels=s->out.data();*rw=s->w;*rh=s->h;return result;}catch(...){return -1;}
+    try{int result=s->frame({x,y,x+w,y+h},dpi,(flags&1)!=0,(flags&8)!=0,(flags&16)!=0,bounds,count);*pixels=s->out.data();*rw=s->w;*rh=s->h;return result;}catch(...){return -1;}
 }
 extern "C" __declspec(dllexport) const unsigned char* LiquidInkMask(SamplingWindow* s,int* w,int* h) noexcept{
     *w=s->maskW;*h=s->maskH;
@@ -380,8 +416,8 @@ extern "C" __declspec(dllexport) const void* LiquidTextInk(SamplingWindow* s,int
 extern "C" __declspec(dllexport) const void* LiquidCrossings(SamplingWindow* s) noexcept{
     return s->hasCrossings?s->crossingMask.data():nullptr;
 }
-extern "C" __declspec(dllexport) const void* LiquidFillMask(SamplingWindow* s,int* busy) noexcept{
-    *busy=s->busyBackdrop?1:0;
+extern "C" __declspec(dllexport) const void* LiquidFillMask(SamplingWindow* s,int* paper) noexcept{
+    *paper=s->paperStrength>0?1:0;
     return s->facet && s->needsLightInk?s->fillMask.data():nullptr;
 }
 extern "C" __declspec(dllexport) void LiquidDestroy(SamplingWindow* s) noexcept{delete s;}

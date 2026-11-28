@@ -17,17 +17,19 @@ internal sealed class LucentInk
     sealed record Entry(DependencyProperty Property, object Original, ImageBrush Brush);
     FacetFills? fills;
     readonly List<StrokeCrossings> crossings=[];
+    bool paperCrossings;
     readonly Dictionary<FrameworkElement,Entry> active=new();
     readonly HashSet<FrameworkElement> visible=new();
 
-    public void Apply(Card card, FrameworkElement panel, ImageSource source, ImageSource? textInk, ImageSource? fillMask, ImageSource? crossingMask, bool deeperCrossings)
+    public void Apply(Card card, FrameworkElement panel, ImageSource source, ImageSource? textInk, ImageSource? fillMask, ImageSource? crossingMask, bool paperFrame)
     {
         visible.Clear();
         if(fillMask!=null)(fills??=new FacetFills(card)).BeginFrame(fillMask);
+        if(paperCrossings!=paperFrame){ClearCrossings();paperCrossings=paperFrame;}
         if(crossingMask!=null){
             if(crossings.Count==0){
-                crossings.Add(new StrokeCrossings(card));
-                if(deeperCrossings)crossings.Add(new StrokeCrossings(card,deepen:true));
+                crossings.Add(new StrokeCrossings(card,paper:paperFrame));
+                if(!paperFrame)crossings.Add(new StrokeCrossings(card,deepen:true));
             }
             foreach(var layer in crossings)layer.BeginFrame(crossingMask);
         }else ClearCrossings();
@@ -53,6 +55,11 @@ internal sealed class LucentInk
                     var ink=e is TextBlock or TextBox ? textInk??source : source;
                     var shell=card.GlassShell;
                     var pos=e.TranslatePoint(new Point(),shell);
+                    if(paperFrame){
+                        // Paper keeps the original title, label and selected-option colours.
+                        if(e is TextBlock or TextBox)foreach(var layer in crossings)layer.Visit(e,pos);
+                        return;
+                    }
                     var rect=new Rect(-pos.X,-pos.Y,shell.ActualWidth,shell.ActualHeight);
                     if(!active.TryGetValue(e,out var entry)){
                         object original=(object?)BindingOperations.GetBindingBase(e,property)??e.ReadLocalValue(property);

@@ -26,27 +26,30 @@ internal sealed class StrokeCrossings : IDisposable
     sealed class CrossingCoverage : ShaderEffect
     {
         static readonly DependencyProperty InputProperty=RegisterPixelShaderSamplerProperty("Input",typeof(CrossingCoverage),0);
-        internal static readonly CrossingCoverage Shared=new();
-        CrossingCoverage(){
+        static readonly DependencyProperty PaperProperty=DependencyProperty.Register("Paper",typeof(double),typeof(CrossingCoverage),
+            new UIPropertyMetadata(0d,PixelShaderConstantCallback(0)));
+        internal static readonly CrossingCoverage Shared=new(false), Paper=new(true);
+        CrossingCoverage(bool paper){
             using var code=typeof(CrossingCoverage).Assembly.GetManifestResourceStream("FloatNotify.CrossingCoverage.ps")!;
             var shader=new PixelShader();shader.SetStreamSource(code);shader.Freeze();
-            PixelShader=shader;UpdateShaderValue(InputProperty);Freeze();
+            PixelShader=shader;SetValue(PaperProperty,paper?1d:0d);
+            UpdateShaderValue(InputProperty);UpdateShaderValue(PaperProperty);Freeze();
         }
     }
 
-    internal StrokeCrossings(Card card,bool deepen=false){
+    internal StrokeCrossings(Card card,bool deepen=false,bool paper=false){
         parent=(Grid)card.GlassShell.Parent;
-        if(deepen){
+        if(deepen||paper){
             // The desktop mask covers the whole shell. Give both opacity masks
             // those exact drawing bounds, even when only one short label is visible.
             letters.Background=layer.Background=System.Windows.Media.Brushes.Transparent;
-            layer.Opacity=.36;
+            layer.Opacity=paper ? .90 : .36;
         }
         var soften=new Grid{Effect=new BlurEffect{Radius=3,KernelType=KernelType.Gaussian}};
         letters.OpacityMask=layer.OpacityMask=detail;
         soften.Children.Add(letters);
-        var coverage=new Grid{Effect=CrossingCoverage.Shared};
-        if(deepen)coverage.Clip=shellClip=new RectangleGeometry();
+        var coverage=new Grid{Effect=paper?CrossingCoverage.Paper:CrossingCoverage.Shared};
+        if(deepen||paper)coverage.Clip=shellClip=new RectangleGeometry();
         coverage.Children.Add(soften);
         layer.Children.Add(coverage);
         parent.Children.Insert(parent.Children.IndexOf(card.GlassShell)+1,layer);
