@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using RadioButton = System.Windows.Controls.RadioButton;
 using TextBox = System.Windows.Controls.TextBox;
@@ -15,19 +16,37 @@ namespace FloatNotify;
 internal sealed class LucentInk
 {
     sealed record Entry(DependencyProperty Property, object Original, ImageBrush Brush);
+    FacetFills? fills;
+    sealed class FacetGlyph : ShaderEffect
+    {
+        static readonly DependencyProperty InputProperty=RegisterPixelShaderSamplerProperty("Input",typeof(FacetGlyph),0);
+        public static readonly FacetGlyph Shared=new();
+        FacetGlyph(){
+            using var code=typeof(FacetGlyph).Assembly.GetManifestResourceStream("FloatNotify.FacetGlyph.ps")
+                ?? throw new InvalidOperationException("缺少棱光字形着色器。");
+            var shader=new PixelShader();shader.SetStreamSource(code);shader.Freeze();
+            PixelShader=shader;DdxUvDdyUvRegisterIndex=0;
+            PaddingLeft=PaddingRight=PaddingTop=PaddingBottom=1;
+            UpdateShaderValue(InputProperty);
+            Freeze();
+        }
+    }
     readonly Dictionary<FrameworkElement,Entry> active=new();
     readonly HashSet<FrameworkElement> visible=new();
 
-    public void Apply(Card card, FrameworkElement panel, ImageSource source)
+    public void Apply(Card card, FrameworkElement panel, ImageSource source, ImageSource? fillMask, bool busyBackdrop)
     {
         visible.Clear();
+        if(fillMask!=null)(fills??=new FacetFills(card)).BeginFrame(fillMask);
         Visit(panel);
+        fills?.EndFrame();
         foreach(var element in active.Keys.Where(e=>!visible.Contains(e)).ToArray())Restore(element);
 
         void Visit(DependencyObject node){
             if(node is FrameworkElement e){
                 if(!e.IsVisible || e.ActualWidth<=0 || e.ActualHeight<=0 ||
-                    e==card.ContextBox || e==card.MenuBox || e is RadioButton { IsChecked:true })return;
+                    e==card.MenuBox || (fillMask==null && (e==card.ContextBox || e is RadioButton { IsChecked:true })))return;
+                if(fillMask!=null && e is Border surface)fills!.Visit(surface);
                 // The completion check sits on its own light badge.
                 if(e is Border { Background:SolidColorBrush fill } && fill.Color.A>=160)return;
                 DependencyProperty? property=e switch {
@@ -49,6 +68,10 @@ internal sealed class LucentInk
                         if(entry.Brush.ImageSource!=source)entry.Brush.ImageSource=source;
                         if(entry.Brush.Viewport!=rect)entry.Brush.Viewport=rect;
                     }
+                    if(fillMask!=null && (e is TextBlock or TextBox)){
+                        if(busyBackdrop && e.Effect==null)e.Effect=FacetGlyph.Shared;
+                        else if(!busyBackdrop && e.Effect is FacetGlyph)e.ClearValue(UIElement.EffectProperty);
+                    }
                     visible.Add(e);
                     return;
                 }
@@ -58,12 +81,14 @@ internal sealed class LucentInk
     }
     void Restore(FrameworkElement element){
         var entry=active[element];
+        if(element.Effect is FacetGlyph)element.ClearValue(UIElement.EffectProperty);
         if(entry.Original==DependencyProperty.UnsetValue)element.ClearValue(entry.Property);
         else if(entry.Original is BindingBase binding)BindingOperations.SetBinding(element,entry.Property,binding);
         else element.SetValue(entry.Property,entry.Original);
         active.Remove(element);
     }
     public void Clear(){
+        fills?.Clear();fills=null;
         foreach(var element in active.Keys.ToArray())Restore(element);
         visible.Clear();
     }

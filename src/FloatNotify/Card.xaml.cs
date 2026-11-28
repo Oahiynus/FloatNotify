@@ -27,7 +27,7 @@ internal partial class Card : Window, IDisposable
     readonly LiquidLens lens=new();
     readonly System.Windows.Threading.DispatcherTimer glassTimer=new(System.Windows.Threading.DispatcherPriority.Background);
     GlassInk? glassInk;
-    bool UsesPixels => material is GlassMaterial.Liquid or GlassMaterial.Prism or GlassMaterial.Lucent;
+    bool UsesPixels => material is GlassMaterial.Liquid or GlassMaterial.Prism or GlassMaterial.Lucent or GlassMaterial.Facet;
     LucentInk? lucentInk;
     bool lensFailed;
     int idleFrames;
@@ -222,8 +222,8 @@ internal partial class Card : Window, IDisposable
                     if(mask!=null)(glassInk??=new GlassInk()).SetMask(mask);
                     (urgent?DialogFace:Hud).Effect=mask==null?null:glassInk;
                 }
-                if(material==GlassMaterial.Lucent){
-                    if(lens.InkMask!=null)(lucentInk??=new()).Apply(this,urgent?DialogFace:Hud,lens.InkMask.ImageSource);
+                if(material is GlassMaterial.Lucent or GlassMaterial.Facet){
+                    if(lens.InkMask!=null)(lucentInk??=new()).Apply(this,urgent?DialogFace:Hud,lens.InkMask.ImageSource,lens.FillMask,lens.BusyBackdrop);
                     else lucentInk?.Clear();
                 }
                 if(lens.Brush!=null && GlassShell.Background!=lens.Brush){
