@@ -110,6 +110,7 @@ html:has(#glass-answer-type-trial){scrollbar-gutter:stable}
 <style>html,body{width:100%;height:100%;margin:0;overflow:hidden;font:14px "Segoe UI","Microsoft YaHei UI",sans-serif}html:has(#glass-answer-type-trial){scrollbar-gutter:auto}#glass-answer-type-trial{height:100%}#glass-answer-type-trial .lens-stage{height:100%;margin:0;border-radius:0}#glass-answer-type-trial .lens-card{font-family:"Segoe UI","Microsoft YaHei UI",sans-serif}#glass-answer-type-trial.system .lens-optics{display:none}#glass-answer-type-trial.system .lens-card{background:linear-gradient(135deg,#eef6ff80,#f1ecf870);backdrop-filter:blur(15px);box-shadow:inset 0 0 0 1px #ffffffad,0 10px 25px #26344b30}button,input,textarea{font:inherit}.lens-card [hidden]{display:none!important}@media(forced-colors:none){#glass-answer-type-trial .lens-answers label:has(:checked){border-color:#6892cf;background:linear-gradient(125deg,#f6faffdb,#daebffab);box-shadow:inset 0 1px 0 #ffffffe0,0 0 0 1px #2e5fa51a;color:#12385e}#glass-answer-type-trial .lens-answers input{accent-color:#205fb5}#glass-answer-type-trial .lens-editor:focus,#glass-answer-type-trial .lens-answers label:has(input:focus-visible){border-color:#4780c1;box-shadow:inset 0 1px 0 #fff8,0 0 0 2px #b5d2f1}}</style>
 <style>
 @media(forced-colors:none){
+ #glass-answer-type-trial .crossing-glyph{filter:var(--cross-filter)}
  #glass-answer-type-trial .facet-night-glyph{filter:url(#facet-glyph-edge)}
  #glass-answer-type-trial.facet-busy .facet-fill.lens-editor.lucent-light{text-shadow:0 1px 1px #0c141bd9,0 -1px 1px #0c141bd9}
  #glass-answer-type-trial .facet-fill{background:transparent!important}
@@ -185,7 +186,7 @@ const root=document.getElementById("glass-answer-type-trial");
 const stage=root.querySelector(".lens-stage"), card=root.querySelector(".lens-card");
 const wall=root.querySelector(".lens-wall"), lens=root.querySelector(".lens-optics");
 let kind,material,scene;
-function tunesText(){return material==="clearInk"||material==="overlapInk";}
+function tunesText(){return material==="clearInk"||material==="overlapInk"||material==="crossInk";}
 function usesFacetSurface(){return material==="facet"||material==="unlined"||tunesText();}
 const code=root.querySelector(".lens-command"), fold=root.querySelector(".lens-fold");
 function setCodeExpanded(expanded){
@@ -525,6 +526,7 @@ function draw(){
      if(facet){facetField??=resolveWindowEdges(bw,bh);fillAlpha=new Uint8ClampedArray(glyphs.length);}
    }
  }
+ const strokeSamples=material==="crossInk"&&hasNight?new Int32Array(w*h):null;
  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
    const nx=map.x[i],ny=map.y[i],e=map.edge[i],t=map.tint[i];
    let fx=clip(ox+x-nx*strength*e,0,bw-1),fy=clip(oy+y-ny*strength*e,0,bh-1);
@@ -537,6 +539,7 @@ function draw(){
      fx=clip(fx-fieldX*fieldBend,0,bw-1);fy=clip(fy-fieldY*fieldBend,0,bh-1);
    }
    const ix=Math.floor(fx),iy=Math.floor(fy),ax=fx-ix,ay=fy-iy;
+   if(strokeSamples)strokeSamples[i]=iy*bw+ix;
    const i00=(iy*bw+ix)*4,i10=(iy*bw+Math.min(ix+1,bw-1))*4;
    const i01=(Math.min(iy+1,bh-1)*bw+ix)*4,i11=i01+(i10-i00);
    const w00=(1-ax)*(1-ay),w10=ax*(1-ay),w01=(1-ax)*ay,w11=ax*ay;
@@ -619,18 +622,23 @@ function draw(){
    }
    dst[i*4+3]=255;
  }
- lc.putImageData(output,0,0);if(facet)updateLucentInk(glyphs,maskW,maskH,fillAlpha,material==="facet"&&brightDetails*600>w*h);root.dataset.ready="";
+ lc.putImageData(output,0,0);if(facet)updateLucentInk(glyphs,maskW,maskH,fillAlpha,material==="facet"&&brightDetails*600>w*h,strokeSamples);root.dataset.ready="";
 }
 const inkCanvas=document.createElement("canvas");
 // Read the already refracted glass, so the lift follows the printed stroke at
 // the same desktop position. The resulting image is clipped to text only.
-function tunedGlyphImage(mask,mw,mh){
+function tunedGlyphImage(mask,mw,mh,strokeSamples){
  const w=lens.width,h=lens.height,glass=output.data,reach=Math.max(2,Math.round(4*scale));
  inkCanvas.width=w;inkCanvas.height=h;
  const ctx=inkCanvas.getContext("2d"),image=ctx.createImageData(w,h),dest=image.data;
  const luma=i=>.2126*glass[i]+.7152*glass[i+1]+.0722*glass[i+2];
  const at=(x,y)=>luma(4*(clip(y,0,h-1)*w+clip(x,0,w-1)));
- const overlap=material==="overlapInk";
+ const overlap=material==="overlapInk"||material==="crossInk";
+ const marks=strokeSamples?new Uint8ClampedArray(w*h):null,bw=wall.width,bh=wall.height;
+ const backdrop=(x,y)=>{
+   const i=4*(clip(y,0,bh-1)*bw+clip(x,0,bw-1));
+   return .2126*raw[i]+.7152*raw[i+1]+.0722*raw[i+2];
+ };
  for(let y=0;y<h;y++){
    const my=clip((y+.5)*mh/h-.5,0,mh-1),top=Math.floor(my)*mw,bottom=Math.min(Math.floor(my)+1,mh-1)*mw;
    for(let x=0;x<w;x++){
@@ -646,11 +654,65 @@ function tunedGlyphImage(mask,mw,mh){
          lift=clip((ink-.8)*5,0,1)*clip((light-140)/55,0,1)*clip((light-flank-12)/45,0,1)*clip((80-chroma)/52,0,1);
        }
      }
+     if(marks&&lift>0){
+       const pos=strokeSamples[y*w+x],sx=pos%bw,sy=Math.floor(pos/bw);
+       const side=Math.min(Math.max(backdrop(sx-reach,sy),backdrop(sx+reach,sy)),
+                           Math.max(backdrop(sx,sy-reach),backdrop(sx,sy+reach)));
+       marks[y*w+x]=255*clip(2.6*lift,0,1)*clip((backdrop(sx,sy)-side-24)/52,0,1);
+     }
      const r=19+226*ink,g=30+219*ink,bv=40+211*ink;
      dest[i]=r+(255-r)*lift;dest[i+1]=g+(255-g)*lift;dest[i+2]=bv+(255-bv)*lift;dest[i+3]=255;
    }
  }
  ctx.putImageData(image,0,0);
+ return marks?.some(a=>a)?marks:null;
+}
+const crossCanvas=document.createElement("canvas"),crossFilters=new Map();
+let nextCrossId=0;
+function clearCrossFilter(el){
+ const filter=crossFilters.get(el);
+ if(!filter)return;
+ filter.remove();crossFilters.delete(el);
+ el.classList.remove("crossing-glyph");el.style.removeProperty("--cross-filter");
+}
+function updateCrossFilters(panel,face,marks){
+ if(!marks){for(const el of crossFilters.keys())clearCrossFilter(el);return;}
+ const w=lens.width,h=lens.height;
+ crossCanvas.width=w;crossCanvas.height=h;
+ const ctx=crossCanvas.getContext("2d"),image=ctx.createImageData(w,h);
+ for(let i=0;i<marks.length;i++)image.data[4*i+3]=marks[i];
+ ctx.putImageData(image,0,0);
+ const href=crossCanvas.toDataURL(),active=new Set();
+ for(const el of panel.querySelectorAll(".lucent-glyph")){
+   const box=el.getBoundingClientRect();
+   if(!box.width||!box.height)continue;
+   const x=box.left-face.left,y=box.top-face.top;
+   const editor=el===answerInput;
+   if(editor&&document.activeElement===el&&el.selectionStart!==el.selectionEnd)continue;
+   const dx=editor?13:0,dy=editor?9:0;
+   const left=clip(Math.floor((x+dx)*w/face.width),0,w),right=clip(Math.ceil((x+box.width-dx)*w/face.width),0,w);
+   const top=clip(Math.floor((y+dy)*h/face.height),0,h),bottom=clip(Math.ceil((y+box.height-dy)*h/face.height),0,h);
+   let hit=false;
+   for(let row=top;row<bottom&&!hit;row++)hit=marks.subarray(row*w+left,row*w+right).some(a=>a);
+   if(!hit)continue;
+   let filter=crossFilters.get(el);
+   if(!filter){
+     filter=document.createElementNS("http://www.w3.org/2000/svg","filter");
+     filter.id="stroke-crossing-"+(++nextCrossId);
+     filter.setAttribute("primitiveUnits","objectBoundingBox");filter.setAttribute("color-interpolation-filters","sRGB");
+     filter.innerHTML='<feImage preserveAspectRatio="none" result="marks"/><feComposite in="SourceAlpha" in2="marks" operator="in" result="cross"/><feGaussianBlur in="cross"/><feComponentTransfer><feFuncA type="gamma" amplitude="1" exponent=".5" offset="0"/></feComponentTransfer><feComposite in2="marks" operator="in" result="feather"/><feFlood flood-color="#15283c" flood-opacity=".80"/><feComposite in2="feather" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>';
+     document.querySelector("svg defs").append(filter);crossFilters.set(el,filter);
+   }
+   active.add(el);
+   const sample=filter.firstElementChild;
+   for(const [k,v] of Object.entries({x:-x/box.width,y:-y/box.height,width:face.width/box.width,height:face.height/box.height}))sample.setAttribute(k,v);
+   sample.setAttribute("href",href);
+   const cross=sample.nextElementSibling;
+   for(const [k,v] of Object.entries({x:dx/box.width,y:dy/box.height,width:1-2*dx/box.width,height:1-2*dy/box.height}))cross.setAttribute(k,v);
+   cross.nextElementSibling.setAttribute("stdDeviation",(1.15/box.width)+" "+(1.15/box.height));
+   el.classList.add("crossing-glyph");el.style.setProperty("--cross-filter","url(#"+filter.id+")");
+ }
+ for(const el of crossFilters.keys())if(!active.has(el))clearCrossFilter(el);
 }
 function unwrapTunedLabels(){
  for(const span of card.querySelectorAll("[data-tuned-label]"))span.replaceWith(...span.childNodes);
@@ -702,10 +764,11 @@ function clearLucentInk(){
  });
  card.style.removeProperty("--glyph-map");card.style.removeProperty("--glyph-size");
 }
-function updateLucentInk(glyphs,w,h,fillAlpha,busy){
+function updateLucentInk(glyphs,w,h,fillAlpha,busy,strokeSamples){
  clearLucentInk();
- if(!glyphs||(!fillAlpha&&!glyphs.some(value=>value))){clearFacetFills();unwrapTunedLabels();return;}
- if(tunesText())tunedGlyphImage(glyphs,w,h);
+ if(!glyphs||(!fillAlpha&&!glyphs.some(value=>value))){clearFacetFills();unwrapTunedLabels();updateCrossFilters(null,null,null);return;}
+ let marks;
+ if(tunesText())marks=tunedGlyphImage(glyphs,w,h,strokeSamples);
  else{
    inkCanvas.width=w;inkCanvas.height=h;
    const ctx=inkCanvas.getContext("2d"),image=ctx.createImageData(w,h);
@@ -731,6 +794,7 @@ function updateLucentInk(glyphs,w,h,fillAlpha,busy){
    el.classList.add("lucent-glyph");
    if(busy)el.classList.add("facet-night-glyph");
  }
+ if(marks||crossFilters.size)updateCrossFilters(panel,face,marks);
  for(const el of panel.querySelectorAll(".lens-type,.glass-action,.split-action button,.lens-editor"+(fillAlpha?",.lens-shell,.lens-fold":""))){
    const box=el.getBoundingClientRect();
    const lead=el.matches(".lens-editor,.lens-type")?12:box.width/2;
@@ -763,6 +827,7 @@ window.renderPreview=({kind:nextKind,mat:nextMaterial,background:nextScene,rende
  const system=nextMaterial==="rim"&&renderer==="system";
  const backgroundChanged=scene!==nextScene;
  if(kind===nextKind&&material===nextMaterial&&!backgroundChanged&&root.classList.contains("system")===system)return;
+ if(material==="crossInk")updateCrossFilters(null,null,null);
  if(tunesText())unwrapTunedLabels();
  if(usesFacetSurface())clearFacetFills();
  if(usesFacetSurface())clearLucentInk();

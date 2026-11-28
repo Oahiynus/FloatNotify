@@ -17,6 +17,7 @@ internal sealed class LucentInk
 {
     sealed record Entry(DependencyProperty Property, object Original, ImageBrush Brush);
     FacetFills? fills;
+    StrokeCrossings? crossings;
     sealed class FacetGlyph : ShaderEffect
     {
         static readonly DependencyProperty InputProperty=RegisterPixelShaderSamplerProperty("Input",typeof(FacetGlyph),0);
@@ -34,11 +35,14 @@ internal sealed class LucentInk
     readonly Dictionary<FrameworkElement,Entry> active=new();
     readonly HashSet<FrameworkElement> visible=new();
 
-    public void Apply(Card card, FrameworkElement panel, ImageSource source, ImageSource? textInk, ImageSource? fillMask, bool busyBackdrop)
+    public void Apply(Card card, FrameworkElement panel, ImageSource source, ImageSource? textInk, ImageSource? fillMask, ImageSource? crossingMask, bool busyBackdrop)
     {
         visible.Clear();
         if(fillMask!=null)(fills??=new FacetFills(card)).BeginFrame(fillMask);
+        if(crossingMask!=null)(crossings??=new StrokeCrossings(card)).BeginFrame(crossingMask);
+        else{crossings?.Dispose();crossings=null;}
         Visit(panel);
+        crossings?.EndFrame();
         fills?.EndFrame();
         foreach(var element in active.Keys.Where(e=>!visible.Contains(e)).ToArray())Restore(element);
 
@@ -73,6 +77,7 @@ internal sealed class LucentInk
                         if(busyBackdrop && e.Effect==null)e.Effect=FacetGlyph.Shared;
                         else if(!busyBackdrop && e.Effect is FacetGlyph)e.ClearValue(UIElement.EffectProperty);
                     }
+                    if(crossings!=null && e is TextBlock or TextBox)crossings.Visit(e,pos);
                     visible.Add(e);
                     return;
                 }
@@ -89,6 +94,7 @@ internal sealed class LucentInk
         active.Remove(element);
     }
     public void Clear(){
+        crossings?.Dispose();crossings=null;
         fills?.Clear();fills=null;
         foreach(var element in active.Keys.ToArray())Restore(element);
         visible.Clear();

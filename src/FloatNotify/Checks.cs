@@ -34,6 +34,7 @@ internal static class Checks
         foreach(var old in new[]{"prism","lucent"})
             Ok(GlassPreference.Parse(old)==GlassMaterial.Unlined,"retired glass preference "+old);
         Ok(GlassPreference.Parse("clear-ink")==GlassMaterial.ClearInk && GlassPreference.Parse("overlap-ink")==GlassMaterial.OverlapInk,"two distinct text treatments");
+        Ok(GlassPreference.Parse("cross-ink")==GlassMaterial.CrossInk,"crossing-only ink is a distinct appearance");
         CheckReleaseUpdates(Ok);
         CheckUpdateDownloads(Ok);
         CheckQuestionIdentity(chat,turn,Ok);

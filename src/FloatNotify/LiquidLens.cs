@@ -18,6 +18,7 @@ internal sealed class LiquidLens : IDisposable
 
     IntPtr lens;
     WriteableBitmap? image,inkMask;
+    public WriteableBitmap? CrossingMask {get;private set;}
     public WriteableBitmap? TextInk {get;private set;}
     public WriteableBitmap? FillMask {get;private set;}
     public bool BusyBackdrop {get;private set;}
@@ -53,7 +54,7 @@ internal sealed class LiquidLens : IDisposable
         image.WritePixels(new Int32Rect(0,0,w,h),pixels,checked(w*h*4),w*4);
         if(facet){
             var mask=LiquidInkMask(lens,out int mw,out int mh);
-            if(mask==IntPtr.Zero){InkMask=null;inkMask=null;TextInk=null;FillMask=null;return 1;}
+            if(mask==IntPtr.Zero){InkMask=null;inkMask=null;TextInk=null;CrossingMask=null;FillMask=null;return 1;}
             if(inkMask==null || inkMask.PixelWidth!=mw || inkMask.PixelHeight!=mh){
                 inkMask=new WriteableBitmap(mw,mh,96,96,PixelFormat.Bgra32,null);
                 InkMask=new ImageBrush(inkMask){Stretch=Stretch.Fill};
@@ -64,12 +65,23 @@ internal sealed class LiquidLens : IDisposable
             var fill=LiquidFillMask(lens,out int busy);
             FillMask.WritePixels(new Int32Rect(0,0,mw,mh),fill,checked(stride*mh),stride);
             BusyBackdrop=busy!=0;
-            if(material is GlassMaterial.ClearInk or GlassMaterial.OverlapInk){
-                var ink=LiquidTextInk(lens,material==GlassMaterial.OverlapInk?1:0,out int tw,out int th);
+            if(material is GlassMaterial.ClearInk or GlassMaterial.OverlapInk or GlassMaterial.CrossInk){
+                int inkMode=material switch {GlassMaterial.CrossInk=>2,GlassMaterial.OverlapInk=>1,_=>0};
+                var ink=LiquidTextInk(lens,inkMode,out int tw,out int th);
                 if(ink==IntPtr.Zero)return -1;
                 if(TextInk==null || TextInk.PixelWidth!=tw || TextInk.PixelHeight!=th)
                     TextInk=new WriteableBitmap(tw,th,96,96,PixelFormat.Bgra32,null);
-                TextInk.WritePixels(new Int32Rect(0,0,tw,th),ink,checked(tw*th*4),tw*4);
+                var bounds=new Int32Rect(0,0,tw,th);
+                TextInk.WritePixels(bounds,ink,checked(tw*th*4),tw*4);
+                if(material==GlassMaterial.CrossInk){
+                    var crossings=LiquidCrossings(lens);
+                    if(crossings==IntPtr.Zero)CrossingMask=null;
+                    else{
+                        if(CrossingMask==null || CrossingMask.PixelWidth!=tw || CrossingMask.PixelHeight!=th)
+                            CrossingMask=new WriteableBitmap(tw,th,96,96,PixelFormat.Pbgra32,null);
+                        CrossingMask.WritePixels(bounds,crossings,checked(tw*th*4),tw*4);
+                    }
+                }
             }
             inkMask.WritePixels(new Int32Rect(0,0,mw,mh),mask,checked(stride*mh),stride);
         }
@@ -108,13 +120,14 @@ internal sealed class LiquidLens : IDisposable
     }
     public void Dispose(){
         PauseCapture();
-        Brush=null;image=null;TextInk=null;FillMask=null;InkMask=null;inkMask=null;zones=[];layoutDirty=true;
+        Brush=null;image=null;TextInk=null;CrossingMask=null;FillMask=null;InkMask=null;inkMask=null;zones=[];layoutDirty=true;
     }
     [DllImport("GlassBackdrop.dll")] static extern IntPtr LiquidCreate(IntPtr card,int width,int height);
     [DllImport("GlassBackdrop.dll")] static extern int LiquidFrame(IntPtr lens,int x,int y,int width,int height,float dpi,int flags,
         [In] Zone[] zones,int count,out IntPtr pixels,out int imageWidth,out int imageHeight);
     [DllImport("GlassBackdrop.dll")] static extern IntPtr LiquidInkMask(IntPtr lens,out int width,out int height);
     [DllImport("GlassBackdrop.dll")] static extern IntPtr LiquidTextInk(IntPtr lens,int overlap,out int width,out int height);
+    [DllImport("GlassBackdrop.dll")] static extern IntPtr LiquidCrossings(IntPtr lens);
     [DllImport("GlassBackdrop.dll")] static extern IntPtr LiquidFillMask(IntPtr lens,out int busy);
     [DllImport("GlassBackdrop.dll")] static extern void LiquidDestroy(IntPtr lens);
 }

@@ -34,7 +34,8 @@ struct SamplingWindow {
     std::vector<float> ambient,windowEdge;
     Image fillMask;
     int maskW{},maskH{};
-    Image glyphInk,textInk;
+    Image glyphInk,textInk,crossingMask;
+    bool hasCrossings{};
     std::vector<Zone> zones;
     std::vector<Optics> map;
     Image raw,nearBlur,farBlur,scratch,out;
@@ -195,7 +196,9 @@ struct SamplingWindow {
     }
     // Only the foreground brush of actual text samples this map. UI fills and icons
     // continue to use the original, lower-resolution maps.
-    void makeTextInk(bool overlap){
+    void makeTextInk(int mode){
+        hasCrossings=false;
+        if(mode==2)crossingMask.resize(out.size());
         textInk.resize(out.size());
         const int reach=std::max(2,(int)std::round(4*density));
         auto light=[&](int x,int y){return brightness(out[std::clamp(y,0,h-1)*w+std::clamp(x,0,w-1)]);};
@@ -208,7 +211,7 @@ struct SamplingWindow {
                 auto row=[&](int at){return glyphInk[at+left].r+(mx-left)*(glyphInk[at+right].r-glyphInk[at+left].r);};
                 float a=row(top),ink=unit((a+(my-int(my))*(row(bottom)-a)-24)/217);
                 float lift=0;
-                if(overlap && ink>.8f){
+                if(mode!=0 && ink>.8f){
                     Pixel p=out[y*w+x];
                     float luma=brightness(p);
                     int chroma=std::max({p.r,p.g,p.b})-std::min({p.r,p.g,p.b});
@@ -219,6 +222,23 @@ struct SamplingWindow {
                                              std::max(light(x,y-reach),light(x,y+reach)));
                         lift=unit((ink-.8f)*5)*unit((luma-140)/55)*unit((luma-flank-12)/45)*unit((80-chroma)/52.f);
                     }
+                }
+                if(mode==2){
+                    const auto& m=map[y*w+x];
+                    int sx=int(m.x),sy=int(m.y);
+                    float mark=0;
+                    if(lift>0){
+                        // Require a narrow bright mark in the captured desktop as well
+                        // as in the glass. This excludes specular rims and window seams.
+                        auto backdrop=[&](int u,int v){return brightness(raw[std::clamp(v,0,h-1)*w+std::clamp(u,0,w-1)]);};
+                        float v=backdrop(sx,sy);
+                        float side=std::min(std::max(backdrop(sx-reach,sy),backdrop(sx+reach,sy)),
+                                            std::max(backdrop(sx,sy-reach),backdrop(sx,sy+reach)));
+                        mark=unit(2.6f*lift)*unit((v-side-24)/52);
+                    }
+                    auto alpha=(unsigned char)std::round(255*mark);
+                    crossingMask[y*w+x]={alpha,alpha,alpha,alpha};
+                    hasCrossings|=alpha!=0;
                 }
                 auto channel=[&](int dark,int bright){
                     float base=dark+(bright-dark)*ink;
@@ -354,8 +374,11 @@ extern "C" __declspec(dllexport) const unsigned char* LiquidInkMask(SamplingWind
 extern "C" __declspec(dllexport) const void* LiquidTextInk(SamplingWindow* s,int overlap,int* w,int* h) noexcept{
     try{
         if(!s->needsLightInk)return nullptr;
-        s->makeTextInk(overlap!=0);*w=s->w;*h=s->h;return s->textInk.data();
+        s->makeTextInk(overlap);*w=s->w;*h=s->h;return s->textInk.data();
     }catch(...){return nullptr;}
+}
+extern "C" __declspec(dllexport) const void* LiquidCrossings(SamplingWindow* s) noexcept{
+    return s->hasCrossings?s->crossingMask.data():nullptr;
 }
 extern "C" __declspec(dllexport) const void* LiquidFillMask(SamplingWindow* s,int* busy) noexcept{
     *busy=s->busyBackdrop?1:0;
