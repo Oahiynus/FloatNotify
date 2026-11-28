@@ -108,6 +108,12 @@ html:has(#glass-answer-type-trial){scrollbar-gutter:stable}
 #glass-answer-type-trial [data-show="question"] .lens-footer{margin-top:14px}
 </style>
 <style>html,body{width:100%;height:100%;margin:0;overflow:hidden;font:14px "Segoe UI","Microsoft YaHei UI",sans-serif}html:has(#glass-answer-type-trial){scrollbar-gutter:auto}#glass-answer-type-trial{height:100%}#glass-answer-type-trial .lens-stage{height:100%;margin:0;border-radius:0}#glass-answer-type-trial .lens-card{font-family:"Segoe UI","Microsoft YaHei UI",sans-serif}#glass-answer-type-trial.system .lens-optics{display:none}#glass-answer-type-trial.system .lens-card{background:linear-gradient(135deg,#eef6ff80,#f1ecf870);backdrop-filter:blur(15px);box-shadow:inset 0 0 0 1px #ffffffad,0 10px 25px #26344b30}button,input,textarea{font:inherit}.lens-card [hidden]{display:none!important}@media(forced-colors:none){#glass-answer-type-trial .lens-answers label:has(:checked){border-color:#6892cf;background:linear-gradient(125deg,#f6faffdb,#daebffab);box-shadow:inset 0 1px 0 #ffffffe0,0 0 0 1px #2e5fa51a;color:#12385e}#glass-answer-type-trial .lens-answers input{accent-color:#205fb5}#glass-answer-type-trial .lens-editor:focus,#glass-answer-type-trial .lens-answers label:has(input:focus-visible){border-color:#4780c1;box-shadow:inset 0 1px 0 #fff8,0 0 0 2px #b5d2f1}}</style>
+<style>
+@media(forced-colors:none){
+ #glass-answer-type-trial .lucent-glyph{background-image:var(--glyph-map);background-size:var(--glyph-size);background-position:var(--glyph-origin);background-repeat:no-repeat;background-clip:text;color:transparent!important}
+ #glass-answer-type-trial .lucent-light,#glass-answer-type-trial .lucent-light::placeholder{color:#f1f6f9!important;caret-color:#f1f6f9}
+}
+</style>
 <style>#glass-answer-type-trial.prism-ink .lens-content{filter:url(#prism-ink)}</style>
 </head><body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
@@ -238,6 +244,7 @@ const title=card.querySelector(".lens-hud h3");
 const answers=root.querySelector(".lens-answers"), answerInput=root.querySelector(".lens-editor");
 const send=root.querySelector(".lens-send"), receipt=root.querySelector(".lens-receipt"), originLink=root.querySelector(".lens-origin");
 function syncAnswer(){
+ if(material==="lucent")schedule();
  const restoreOrigin=originLink.hidden;
  receipt.textContent="";originLink.hidden=false;
  if(restoreOrigin)size(true);
@@ -308,7 +315,9 @@ function split(c,w,h){
  const edge=Math.round(w*.5);
  c.save();c.beginPath();c.rect(edge,0,w-edge,h);c.clip();c.translate(edge,0);paper(c,w,h);c.restore();
 }
+let ambient;
 function backdrop(){
+ ambient=null;
  const w=wall.width,h=wall.height;
  wc.save();wc.scale(scale,scale);({paper,editor,silk,split}[scene])(wc,sw,sh);wc.restore();
  raw=wc.getImageData(0,0,w,h).data;
@@ -369,7 +378,7 @@ function bezel(){
  const crystal=material!=="soft",roll=Math.min(crystal?26:24,ch*.27);
  const softAxis=v=>Math.log1p(Math.exp(clip(v/4,-60,60)))*4;
  const boxes=crystal?textZones():[];
- const clearerEdge=material==="rim"||material==="prism",rimWidth=kind==="done"?8:12;
+ const clearerEdge=material==="rim"||material==="prism"||material==="lucent",rimWidth=kind==="done"?8:12;
  map={x:new Float32Array(n),y:new Float32Array(n),edge:new Float32Array(n),tint:new Float32Array(n),gloss:new Float32Array(n),lip:new Float32Array(n),type:new Float32Array(n),rim:new Float32Array(n)};
  map.fields=controlRims(w,h);
  if(material==="prism")map.inkSamples=new Int32Array(Math.ceil(w/4)*Math.ceil(h/4));
@@ -435,6 +444,31 @@ function size(force=false,backgroundChanged=false){
  if(frame)cancelAnimationFrame(frame);
  draw();
 }
+// The median of a small desktop patch follows the window behind printed letters.
+function measureAmbient(){
+ const w=wall.width,h=wall.height,grid=Math.max(4,Math.round(8*scale));
+ const cols=Math.ceil((w-1)/grid)+1,rows=Math.ceil((h-1)/grid)+1;
+ const levels=new Float32Array(cols*rows),step=Math.max(2,Math.round(4*scale));
+ const patch=new Float32Array(49),rx=Math.min(3*step,Math.floor((w-1)/2)),ry=Math.min(3*step,Math.floor((h-1)/2));
+ for(let y=0;y<rows;y++)for(let x=0;x<cols;x++){
+   const cx=clip(x*grid,rx,w-1-rx),cy=clip(y*grid,ry,h-1-ry);
+   let n=0;
+   for(let j=-3;j<=3;j++)for(let k=-3;k<=3;k++){
+     const i=(clip(cy+j*step,0,h-1)*w+clip(cx+k*step,0,w-1))*4;
+     patch[n++]=.2126*raw[i]+.7152*raw[i+1]+.0722*raw[i+2];
+   }
+   levels[y*cols+x]=patch.sort()[24];
+ }
+ const field=new Float32Array(w*h);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const i=Math.floor(y/grid)*cols+Math.floor(x/grid),fx=x%grid/grid,fy=y%grid/grid;
+   const right=x%grid?1:0,down=y%grid?cols:0;
+   const top=levels[i]+fx*(levels[i+right]-levels[i]);
+   const bottom=levels[i+down]+fx*(levels[i+down+right]-levels[i+down]);
+   field[y*w+x]=top+fy*(bottom-top);
+ }
+ return field;
+}
 function draw(){
  frame=0;if(!map)return;
  const mx=Math.max(0,(sw-cw)/2-8), my=Math.max(0,(sh-ch)/2-8);
@@ -452,6 +486,19 @@ function draw(){
  const prism=material==="prism",maskW=Math.ceil(w/4),maskH=Math.ceil(h/4);
  const tint=dark ? .78:doc ? .60:.53;
  const ox=Math.round(left*scale),oy=Math.round(top*scale),milkColor=[246,248,250];
+ const lucent=material==="lucent",returned=new Float64Array(3);
+ let hasNight=false,glyphs;
+ if(lucent){
+   ambient??=measureAmbient();
+   let count=0,nightCells=0;
+   const grid=Math.max(4,Math.round(8*scale));
+   for(let y=0;y<h;y+=grid)for(let x=0;x<w;x+=grid){
+     if(ambient[clip(oy+y,0,bh-1)*bw+clip(ox+x,0,bw-1)]<170)nightCells++;
+     count++;
+   }
+   hasNight=nightCells*100>=count;
+   if(hasNight)glyphs=new Uint8ClampedArray(maskW*maskH);
+ }
  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
    const nx=map.x[i],ny=map.y[i],e=map.edge[i],t=map.tint[i];
    let fx=clip(ox+x-nx*strength*e,0,bw-1),fy=clip(oy+y-ny*strength*e,0,bh-1);
@@ -472,9 +519,22 @@ function draw(){
      const mx=Math.floor(x*maskW/w),my=Math.floor(y*maskH/h);
      if(x===Math.floor((mx+.5)*w/maskW)&&y===Math.floor((my+.5)*h/maskH))map.inkSamples[my*maskW+mx]=iy*bw+ix;
    }
-   const diffusion=prism ? (.45+.25*t)*(1-.45*rim) : crystal?
+   const field=hasNight?ambient[iy*bw+ix]:255;
+   let night=clip((170-field)/54,0,1);
+   night=night*night*(3-2*night);
+   if(hasNight){
+     const mx=Math.floor(x*maskW/w),my=Math.floor(y*maskH/h);
+     if(x===Math.floor((mx+.5)*w/maskW)&&y===Math.floor((my+.5)*h/maskH))
+       glyphs[my*maskW+mx]=255*clip((139-field)/14,0,1);
+   }
+   let diffusion=prism ? (.45+.25*t)*(1-.45*rim) : crystal?
      (.08+(doc||dark ? .09:.025)*t+(doc ? .84 : dark ? .56 : .31)*protect)*(1-.18*rim):
      .11+.87*t;
+   if(hasNight){
+     const paperHere=clip((field-198)/34,0,1);
+     const day=(.08+(.025+.065*paperHere)*t+(.31+.53*paperHere)*protect)*(1-.18*rim);
+     diffusion=day+night*((.08+.48*protect)*(1-.18*rim)-day);
+   }
    const midWeight=2*diffusion*(1-diffusion),softWeight=diffusion*diffusion,rawWeight=1-midWeight-softWeight;
    const incidence=nx*lightX+ny*lightY;
    const front=Math.max(0,incidence),back=Math.max(0,-incidence);
@@ -496,6 +556,12 @@ function draw(){
        const coverage=dark ? .83+.17*protect : protect;
        milk=(base+(1-base)*coverage*Math.min(.73,lift))*(1-.115*rim*(1-.75*protect));
      }
+     if(hasNight){
+       const base=.035-.010*clip((field-198)/34,0,1)+.025*t,light=localY+(248-localY)*base,lack=185-light;
+       const lift=(lack+Math.sqrt(lack*lack+36))*.5/Math.max(35,248-light);
+       const day=(base+(1-base)*protect*Math.min(.73,lift))*(1-.115*rim*(1-.75*protect));
+       milk=day+night*(.012+.010*t-day);
+     }
      const lip=map.lip[i],shoulder=4*lip*(1-lip);
      reflection=clip(map.gloss[i]*(.12+1.10*front**5+.68*back**7)+.062*front**3*lip*rim,0,.95);
      shade=lip*(.023+.11*(1-Math.abs(incidence))**2)+.073*(.18+.82*back)*shoulder*rim;
@@ -512,8 +578,15 @@ function draw(){
      const sharp=raw[i00+k]*w00+raw[i10+k]*w10+raw[i01+k]*w01+raw[i11+k]*w11;
      const near=medium[i00+k]*w00+medium[i10+k]*w10+medium[i01+k]*w01+medium[i11+k]*w11;
      const far=soft[i00+k]*w00+soft[i10+k]*w10+soft[i01+k]*w01+soft[i11+k]*w11;
-     let b=rawWeight*sharp+midWeight*near+softWeight*far;
-     if(crystal)b+=.045*(b-localY);
+     returned[k]=rawWeight*sharp+midWeight*near+softWeight*far;
+   }
+   const excess=night?Math.max(0,.2126*returned[0]+.7152*returned[1]+.0722*returned[2]-field-14):0;
+   const shoulder=night*(.34+.66*protect)*excess/(excess+12);
+   const backgroundScale=Math.min(1,field/Math.max(localY,1));
+   for(let k=0;k<3;k++){
+     let b=returned[k];
+     if(crystal)b+=.045*(1-night)*(b-localY);
+     if(shoulder)b+=shoulder*(soft[i00+k]*backgroundScale-b);
      if(compression>0){
        const excess=Math.max(0,b-detailBase-8);
        b-=compression*excess*excess/(excess+23);
@@ -523,7 +596,7 @@ function draw(){
    }
    dst[i*4+3]=255;
  }
- lc.putImageData(output,0,0);if(prism)updatePrismInk();root.dataset.ready="";
+ lc.putImageData(output,0,0);if(prism)updatePrismInk();if(lucent)updateLucentInk(glyphs,maskW,maskH);root.dataset.ready="";
 }
 const inkCanvas=document.createElement("canvas"),inkFilter=document.getElementById("ink-illumination");
 function updatePrismInk(){
@@ -547,6 +620,43 @@ function updatePrismInk(){
  ctx.putImageData(mask,0,0);
  for(const [k,v] of Object.entries({x:(face.left-box.left)/box.width,y:(face.top-box.top)/box.height,width:face.width/box.width,height:face.height/box.height}))inkFilter.setAttribute(k,v);
  inkFilter.setAttribute("href",inkCanvas.toDataURL());
+}
+function clearLucentInk(){
+ card.querySelectorAll(".lucent-glyph,.lucent-light").forEach(el=>{
+   el.classList.remove("lucent-glyph","lucent-light");
+   el.style.removeProperty("--glyph-origin");
+ });
+ card.style.removeProperty("--glyph-map");card.style.removeProperty("--glyph-size");
+}
+function updateLucentInk(glyphs,w,h){
+ clearLucentInk();
+ if(!glyphs||!glyphs.some(value=>value))return;
+ inkCanvas.width=w;inkCanvas.height=h;
+ const ctx=inkCanvas.getContext("2d"),image=ctx.createImageData(w,h);
+ for(let i=0;i<glyphs.length;i++){
+   const t=glyphs[i]/255;
+   image.data.set([24+217*t,37+209*t,48+201*t,255],i*4);
+ }
+ ctx.putImageData(image,0,0);
+ const face=card.getBoundingClientRect(),panel=card.querySelector('[data-show="'+kind+'"]');
+ card.style.setProperty("--glyph-map","url("+inkCanvas.toDataURL()+")");
+ card.style.setProperty("--glyph-size",face.width+"px "+face.height+"px");
+ // Only the ink of these elements samples the map. A checked row and the
+ // command panel have light surfaces and keep their native foreground.
+ const labels="h3,.lens-purpose,.lens-type span,.lens-done-status,.lens-location span,.lens-location code,.lens-answers label:not(:has(:checked)) span,.open-label,.open-short,.lens-receipt";
+ for(const el of panel.querySelectorAll(labels)){
+   const box=el.getBoundingClientRect();
+   if(!box.width)continue;
+   el.style.setProperty("--glyph-origin",(face.left-box.left)+"px "+(face.top-box.top)+"px");
+   el.classList.add("lucent-glyph");
+ }
+ for(const el of panel.querySelectorAll(".lens-type,.glass-action,.split-action button,.lens-editor")){
+   const box=el.getBoundingClientRect();
+   const lead=el.matches(".lens-editor,.lens-type")?12:box.width/2;
+   const x=clip(Math.floor((box.left-face.left+lead)*w/face.width),0,w-1);
+   const y=clip(Math.floor((box.top-face.top+(el.matches(".lens-editor")?16:box.height/2))*h/face.height),0,h-1);
+   if(glyphs[y*w+x]>127)el.classList.add("lucent-light");
+ }
 }
 function schedule(){if(!frame)frame=requestAnimationFrame(draw);}
 function aim(e){
@@ -572,6 +682,7 @@ window.renderPreview=({kind:nextKind,mat:nextMaterial,background:nextScene,rende
  const system=nextMaterial==="rim"&&renderer==="system";
  const backgroundChanged=scene!==nextScene;
  if(kind===nextKind&&material===nextMaterial&&!backgroundChanged&&root.classList.contains("system")===system)return;
+ if(material==="lucent")clearLucentInk();
  kind=nextKind;material=nextMaterial;scene=nextScene;
  root.dataset.kind=kind;
  root.dataset.material=material==="soft"?"soft":"crystal";

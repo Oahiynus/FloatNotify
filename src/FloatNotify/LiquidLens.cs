@@ -24,7 +24,7 @@ internal sealed class LiquidLens : IDisposable
     public ImageBrush? Brush { get; private set; }
     public void InvalidateLayout() => layoutDirty=true;
 
-    public int Draw(Card card, bool hud, bool prism)
+    public int Draw(Card card, bool hud, GlassMaterial material)
     {
         var face=card.GlassShell;
         var dpi=VisualTreeHelper.GetDpi(face);
@@ -41,21 +41,22 @@ internal sealed class LiquidLens : IDisposable
         }
         var origin=face.PointToScreen(new Point());
         int changed=LiquidFrame(lens,(int)Math.Round(origin.X),(int)Math.Round(origin.Y),width,height,(float)dpi.DpiScaleX,
-            (hud?1:0) | (prism?2:0),zones,zones.Length,out var pixels,out int w,out int h);
+            (hud?1:0) | (material==GlassMaterial.Prism?2:material==GlassMaterial.Lucent?4:0),zones,zones.Length,out var pixels,out int w,out int h);
         if(changed<=0)return changed;
         if(image==null || image.PixelWidth!=w || image.PixelHeight!=h){
             image=new WriteableBitmap(w,h,96,96,PixelFormat.Bgra32,null);
             Brush=new ImageBrush(image){Stretch=Stretch.Fill};
         }
         image.WritePixels(new Int32Rect(0,0,w,h),pixels,checked(w*h*4),w*4);
-        if(prism){
+        if(material is GlassMaterial.Prism or GlassMaterial.Lucent){
             var mask=LiquidInkMask(lens,out int mw,out int mh);
             if(mask==IntPtr.Zero){InkMask=null;inkMask=null;return 1;}
             if(inkMask==null || inkMask.PixelWidth!=mw || inkMask.PixelHeight!=mh){
-                inkMask=new WriteableBitmap(mw,mh,96,96,PixelFormat.Gray8,null);
+                inkMask=new WriteableBitmap(mw,mh,96,96,material==GlassMaterial.Lucent?PixelFormat.Bgra32:PixelFormat.Gray8,null);
                 InkMask=new ImageBrush(inkMask){Stretch=Stretch.Fill};
             }
-            inkMask.WritePixels(new Int32Rect(0,0,mw,mh),mask,checked(mw*mh),mw);
+            int stride=mw*(inkMask.Format.BitsPerPixel/8);
+            inkMask.WritePixels(new Int32Rect(0,0,mw,mh),mask,checked(stride*mh),stride);
         }
         return 1;
     }

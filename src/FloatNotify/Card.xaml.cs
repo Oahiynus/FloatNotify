@@ -27,7 +27,8 @@ internal partial class Card : Window, IDisposable
     readonly LiquidLens lens=new();
     readonly System.Windows.Threading.DispatcherTimer glassTimer=new(System.Windows.Threading.DispatcherPriority.Background);
     GlassInk? glassInk;
-    bool UsesPixels => material is GlassMaterial.Liquid or GlassMaterial.Prism;
+    bool UsesPixels => material is GlassMaterial.Liquid or GlassMaterial.Prism or GlassMaterial.Lucent;
+    LucentInk? lucentInk;
     bool lensFailed;
     int idleFrames;
     bool covered;
@@ -198,6 +199,7 @@ internal partial class Card : Window, IDisposable
     {
         glassTimer.Stop();
         if(glassInk!=null){ (urgent?DialogFace:Hud).Effect=null;glassInk=null; }
+        lucentInk?.Clear();lucentInk=null;
         lens.Dispose();backdrop.Dispose();LiveBackdrop=false;
         GlassShell.Background=null;
     }
@@ -213,12 +215,16 @@ internal partial class Card : Window, IDisposable
         if(closed || !IsVisible || !IsLoaded || GlassShell.ActualWidth<1 || GlassShell.ActualHeight<1 || workArea.IsEmpty || positioning)return;
         if(UsesPixels && !lensFailed){
             if(covered && lens.Brush!=null)return;
-            int changed=lens.Draw(this,!urgent,material==GlassMaterial.Prism);
+            int changed=lens.Draw(this,!urgent,material);
             if(changed>=0){
                 if(changed>0 && material==GlassMaterial.Prism){
                     var mask=lens.InkMask;
                     if(mask!=null)(glassInk??=new GlassInk()).SetMask(mask);
                     (urgent?DialogFace:Hud).Effect=mask==null?null:glassInk;
+                }
+                if(material==GlassMaterial.Lucent){
+                    if(lens.InkMask!=null)(lucentInk??=new()).Apply(this,urgent?DialogFace:Hud,lens.InkMask.ImageSource);
+                    else lucentInk?.Clear();
                 }
                 if(lens.Brush!=null && GlassShell.Background!=lens.Brush){
                     GlassShell.BorderThickness=new Thickness(0);
@@ -233,7 +239,7 @@ internal partial class Card : Window, IDisposable
                 if(covered)lens.PauseCapture();else if(!glassTimer.IsEnabled)glassTimer.Start();
                 return;
             }
-            lensFailed=true;glassTimer.Stop();lens.Dispose();RestoreShell();
+            lensFailed=true;glassTimer.Stop();lucentInk?.Clear();lens.Dispose();RestoreShell();
             Audit.Write($"glass-pixels-unavailable reason={changed} fallback=system");
         }
         LiveBackdrop=backdrop.Place(Handle,GlassShell,material,!urgent);
