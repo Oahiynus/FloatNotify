@@ -115,10 +115,11 @@ html:has(#glass-answer-type-trial){scrollbar-gutter:stable}
  #glass-answer-type-trial .facet-fill{background:transparent!important}
  .facet-underlay{position:absolute;z-index:-1;pointer-events:none;box-sizing:border-box;mask-image:var(--facet-mask);mask-size:var(--glyph-size);mask-repeat:no-repeat}
  #glass-answer-type-trial .lucent-glyph{background-image:var(--glyph-map);background-size:var(--glyph-size);background-position:var(--glyph-origin);background-repeat:no-repeat;background-clip:text;color:transparent!important}
+ #glass-answer-type-trial.tuned-text .lens-editor.lucent-glyph,
+ #glass-answer-type-trial.tuned-text .lens-editor.lucent-glyph::placeholder{background-image:var(--glyph-map)!important;background-size:var(--glyph-size)!important;background-position:var(--glyph-origin)!important;background-clip:text!important;-webkit-text-fill-color:transparent}
  #glass-answer-type-trial .lucent-light,#glass-answer-type-trial .lucent-light::placeholder{color:#f1f6f9!important;caret-color:#f1f6f9}
 }
 </style>
-<style>#glass-answer-type-trial.prism-ink .lens-content{filter:url(#prism-ink)}</style>
 </head><body>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
  <filter id="facet-glyph-edge" color-interpolation-filters="sRGB" x="-10%" y="-18%" width="120%" height="136%">
@@ -128,14 +129,6 @@ html:has(#glass-answer-type-trial){scrollbar-gutter:stable}
   <feFlood flood-color="#0c141b" flood-opacity=".72"/>
   <feComposite in2="outline" operator="in"/>
   <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
- </filter>
- <filter id="prism-ink" color-interpolation-filters="sRGB" primitiveUnits="objectBoundingBox" x="-20%" y="-30%" width="140%" height="160%">
-  <feImage id="ink-illumination" preserveAspectRatio="none" result="mask"/>
-  <feComponentTransfer in="mask" result="polarity"><feFuncA type="linear" slope="5" intercept="-2"/></feComponentTransfer>
-  <feColorMatrix in="SourceGraphic" values=".05984 -1.14432 -.11552 0 1.14  -.34016 -.74432 -.11552 0 1.14  -.34016 -1.14432 .28448 0 1.14  0 0 0 1 0" result="light"/>
-  <feComposite in="light" in2="polarity" operator="in" result="lit"/>
-  <feComposite in="SourceGraphic" in2="polarity" operator="out" result="unlit"/>
-  <feComposite in="lit" in2="unlit" operator="arithmetic" k2="1" k3="1"/>
  </filter>
 </defs></svg>
 <div id="glass-answer-type-trial" class="glass-answer-type-trial">
@@ -192,7 +185,8 @@ const root=document.getElementById("glass-answer-type-trial");
 const stage=root.querySelector(".lens-stage"), card=root.querySelector(".lens-card");
 const wall=root.querySelector(".lens-wall"), lens=root.querySelector(".lens-optics");
 let kind,material,scene;
-function usesFacetSurface(){return material==="facet"||material==="unlined";}
+function tunesText(){return material==="clearInk"||material==="overlapInk";}
+function usesFacetSurface(){return material==="facet"||material==="unlined"||tunesText();}
 const code=root.querySelector(".lens-command"), fold=root.querySelector(".lens-fold");
 function setCodeExpanded(expanded){
  fold.setAttribute("aria-expanded",String(expanded));
@@ -257,7 +251,7 @@ const title=card.querySelector(".lens-hud h3");
 const answers=root.querySelector(".lens-answers"), answerInput=root.querySelector(".lens-editor");
 const send=root.querySelector(".lens-send"), receipt=root.querySelector(".lens-receipt"), originLink=root.querySelector(".lens-origin");
 function syncAnswer(){
- if(material==="lucent"||usesFacetSurface())schedule();
+ if(usesFacetSurface())schedule();
  const restoreOrigin=originLink.hidden;
  receipt.textContent="";originLink.hidden=false;
  if(restoreOrigin)size(true);
@@ -391,10 +385,9 @@ function bezel(){
  const crystal=material!=="soft",roll=Math.min(crystal?26:24,ch*.27);
  const softAxis=v=>Math.log1p(Math.exp(clip(v/4,-60,60)))*4;
  const boxes=crystal?textZones():[];
- const clearerEdge=material==="rim"||material==="prism"||material==="lucent"||usesFacetSurface(),rimWidth=kind==="done"?8:12;
+ const clearerEdge=material==="rim"||usesFacetSurface(),rimWidth=kind==="done"?8:12;
  map={x:new Float32Array(n),y:new Float32Array(n),edge:new Float32Array(n),tint:new Float32Array(n),gloss:new Float32Array(n),lip:new Float32Array(n),type:new Float32Array(n),rim:new Float32Array(n)};
  map.fields=controlRims(w,h);
- if(material==="prism")map.inkSamples=new Int32Array(Math.ceil(w/4)*Math.ceil(h/4));
  output=lc.createImageData(w,h);
  for(let y=0,i=0;y<h;y++)for(let x=0;x<w;x++,i++){
    const xx=(x+.5)/scale-cw/2,yy=(y+.5)/scale-ch/2;
@@ -513,17 +506,12 @@ function draw(){
  const crystal=material!=="soft",doc=scene==="paper",dark=scene==="editor",done=kind==="done";
  const strength=(crystal?(done?16:27):(done?11:19))*scale;
  const fields=map.fields,fieldBend=(crystal?10:7)*scale;
- const reach=Math.max(1,Math.round(13*scale));
- const nearLight=(x,y)=>{
-   const i=(clip(y,0,bh-1)*bw+clip(x,0,bw-1))*4;
-   return .2126*medium[i]+.7152*medium[i+1]+.0722*medium[i+2];
- };
- const prism=material==="prism",maskW=Math.ceil(w/4),maskH=Math.ceil(h/4);
+ const maskW=Math.ceil(w/4),maskH=Math.ceil(h/4);
  const tint=dark ? .78:doc ? .60:.53;
  const ox=Math.round(left*scale),oy=Math.round(top*scale),milkColor=[246,248,250];
- const facet=usesFacetSurface(),lucent=material==="lucent"||facet,returned=new Float64Array(3);
+ const facet=usesFacetSurface(),returned=new Float64Array(3);
  let hasNight=false,glyphs,fillAlpha,brightDetails=0;
- if(lucent){
+ if(facet){
    ambient??=measureAmbient();
    let count=0,nightCells=0;
    const grid=Math.max(4,Math.round(8*scale));
@@ -553,45 +541,36 @@ function draw(){
    const i01=(Math.min(iy+1,bh-1)*bw+ix)*4,i11=i01+(i10-i00);
    const w00=(1-ax)*(1-ay),w10=ax*(1-ay),w01=(1-ax)*ay,w11=ax*ay;
    const protect=map.type[i],rim=map.rim[i];
-   if(prism){
-     const mx=Math.floor(x*maskW/w),my=Math.floor(y*maskH/h);
-     if(x===Math.floor((mx+.5)*w/maskW)&&y===Math.floor((my+.5)*h/maskH))map.inkSamples[my*maskW+mx]=iy*bw+ix;
-   }
-   const thin=facet&&hasNight;
-   const field=hasNight?(thin?facetField.field:ambient)[iy*bw+ix]:255;
-   const edge=thin?facetField.edge[iy*bw+ix]:0;
+
+   const field=hasNight?facetField.field[iy*bw+ix]:255;
+   const edge=hasNight?facetField.edge[iy*bw+ix]:0;
    let night=clip((170-field)/54,0,1);
    night=night*night*(3-2*night);
    if(hasNight){
      const mx=Math.floor(x*maskW/w),my=Math.floor(y*maskH/h);
      if(x===Math.floor((mx+.5)*w/maskW)&&y===Math.floor((my+.5)*h/maskH)){
        glyphs[my*maskW+mx]=255*clip((139-field)/14,0,1);
-       if(thin)fillAlpha[my*maskW+mx]=255*(1-.84*night);
+       fillAlpha[my*maskW+mx]=255*(1-.84*night);
      }
    }
-   let diffusion=prism ? (.45+.25*t)*(1-.45*rim) : crystal?
+   let diffusion=crystal?
      (.08+(doc||dark ? .09:.025)*t+(doc ? .84 : dark ? .56 : .31)*protect)*(1-.18*rim):
      .11+.87*t;
    if(hasNight){
      const paperHere=clip((field-198)/34,0,1);
      const day=(.08+(.025+.065*paperHere)*t+(.31+.53*paperHere)*protect)*(1-.18*rim);
-     const nightDiff=thin?.075+.085*protect:.08+.48*protect;
+     const nightDiff=.075+.085*protect;
      diffusion=day+night*(nightDiff*(1-.18*rim)-day);
-     if(thin)diffusion+=edge*(.05-diffusion);
+     diffusion+=edge*(.05-diffusion);
    }
    const midWeight=2*diffusion*(1-diffusion),softWeight=diffusion*diffusion,rawWeight=1-midWeight-softWeight;
    const incidence=nx*lightX+ny*lightY;
    const front=Math.max(0,incidence),back=Math.max(0,-incidence);
    let milk=(dark ? .31:.17)+t*tint;
-   let reflection,shade,detailBase=0,compression=0;
+   let reflection,shade;
    const localY=.2126*soft[i00]+.7152*soft[i00+1]+.0722*soft[i00+2];
    if(crystal){
-     if(prism){
-       milk=(.012+.027*t)*(1-.12*rim);
-       detailBase=Math.min(Math.max(nearLight(ix-reach,iy),nearLight(ix+reach,iy)),
-                           Math.max(nearLight(ix,iy-reach),nearLight(ix,iy+reach)));
-       compression=.91*clip((138-detailBase)/50,0,1);
-     }else{
+     {
        const veil=dark ? .49:doc ? .025:.035;
        const base=veil+t*(dark ? .035:.025);
        const lightHere=localY+(248-localY)*base;
@@ -604,9 +583,9 @@ function draw(){
        const base=.035-.010*clip((field-198)/34,0,1)+.025*t,light=localY+(248-localY)*base,lack=185-light;
        const lift=(lack+Math.sqrt(lack*lack+36))*.5/Math.max(35,248-light);
        const day=(base+(1-base)*protect*Math.min(.73,lift))*(1-.115*rim*(1-.75*protect));
-       const nightMilk=thin?.004+.005*t:.012+.010*t;
+       const nightMilk=.004+.005*t;
        milk=day+night*(nightMilk-day);
-       if(thin)milk*=1-.80*edge;
+       milk*=1-.80*edge;
      }
      const lip=map.lip[i],shoulder=4*lip*(1-lip);
      reflection=clip(map.gloss[i]*(.12+1.10*front**5+.68*back**7)+.062*front**3*lip*rim,0,.95);
@@ -627,48 +606,65 @@ function draw(){
      returned[k]=rawWeight*sharp+midWeight*near+softWeight*far;
    }
    const excess=night?Math.max(0,.2126*returned[0]+.7152*returned[1]+.0722*returned[2]-field-14):0;
-   if(thin&&night>.65&&excess>46)brightDetails++;
-   const protection=thin?.13+.20*protect*protect:.34+.66*protect;
+   if(hasNight&&night>.65&&excess>46)brightDetails++;
+   const protection=.13+.20*protect*protect;
    const shoulder=night*protection*excess/(excess+12);
    const backgroundScale=Math.min(1,field/Math.max(localY,1));
    for(let k=0;k<3;k++){
      let b=returned[k];
      if(crystal)b+=.045*(1-night)*(b-localY);
      if(shoulder)b+=shoulder*(soft[i00+k]*backgroundScale-b);
-     if(compression>0){
-       const excess=Math.max(0,b-detailBase-8);
-       b-=compression*excess*excess/(excess+23);
-     }
      const color=(b+(milkColor[k]-b)*Math.min(.91,milk))*(1-shade);
      dst[i*4+k]=color+(255-color)*reflection;
    }
    dst[i*4+3]=255;
  }
- lc.putImageData(output,0,0);if(prism)updatePrismInk();if(lucent)updateLucentInk(glyphs,maskW,maskH,fillAlpha,material==="facet"&&brightDetails*600>w*h);root.dataset.ready="";
+ lc.putImageData(output,0,0);if(facet)updateLucentInk(glyphs,maskW,maskH,fillAlpha,material==="facet"&&brightDetails*600>w*h);root.dataset.ready="";
 }
-const inkCanvas=document.createElement("canvas"),inkFilter=document.getElementById("ink-illumination");
-function updatePrismInk(){
- const panel=card.querySelector('[data-show="'+kind+'"]'),box=panel.getBoundingClientRect(),face=card.getBoundingClientRect();
- if(box.width<=0||box.height<=0)return;
- inkCanvas.width=Math.ceil(lens.width/4);inkCanvas.height=Math.ceil(lens.height/4);
- const ctx=inkCanvas.getContext("2d"),mask=ctx.createImageData(inkCanvas.width,inkCanvas.height);
- const bw=wall.width,bh=wall.height,step=Math.max(1,Math.round(3*scale));
- let needsLight=false;
- for(let i=0;i<map.inkSamples.length;i++){
-   const pos=map.inkSamples[i],x=pos%bw,y=Math.floor(pos/bw);
-   let darker=0;
-   for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){
-     const j=(clip(y+dy*step,0,bh-1)*bw+clip(x+dx*step,0,bw-1))*4;
-     if(.2126*raw[j]+.7152*raw[j+1]+.0722*raw[j+2]<122)darker++;
+const inkCanvas=document.createElement("canvas");
+// Read the already refracted glass, so the lift follows the printed stroke at
+// the same desktop position. The resulting image is clipped to text only.
+function tunedGlyphImage(mask,mw,mh){
+ const w=lens.width,h=lens.height,glass=output.data,reach=Math.max(2,Math.round(4*scale));
+ inkCanvas.width=w;inkCanvas.height=h;
+ const ctx=inkCanvas.getContext("2d"),image=ctx.createImageData(w,h),dest=image.data;
+ const luma=i=>.2126*glass[i]+.7152*glass[i+1]+.0722*glass[i+2];
+ const at=(x,y)=>luma(4*(clip(y,0,h-1)*w+clip(x,0,w-1)));
+ const overlap=material==="overlapInk";
+ for(let y=0;y<h;y++){
+   const my=clip((y+.5)*mh/h-.5,0,mh-1),top=Math.floor(my)*mw,bottom=Math.min(Math.floor(my)+1,mh-1)*mw;
+   for(let x=0;x<w;x++){
+     const mx=clip((x+.5)*mw/w-.5,0,mw-1),left=Math.floor(mx),right=Math.min(left+1,mw-1);
+     const a=mask[top+left]+(mx-left)*(mask[top+right]-mask[top+left]);
+     const b=mask[bottom+left]+(mx-left)*(mask[bottom+right]-mask[bottom+left]);
+     const ink=(a+(my-Math.floor(my))*(b-a))/255,i=4*(y*w+x);
+     let lift=0;
+     if(overlap&&ink>.8){
+       const light=luma(i),chroma=Math.max(glass[i],glass[i+1],glass[i+2])-Math.min(glass[i],glass[i+1],glass[i+2]);
+       if(light>140&&chroma<80){
+         const flank=Math.min(Math.max(at(x-reach,y),at(x+reach,y)),Math.max(at(x,y-reach),at(x,y+reach)));
+         lift=clip((ink-.8)*5,0,1)*clip((light-140)/55,0,1)*clip((light-flank-12)/45,0,1)*clip((80-chroma)/52,0,1);
+       }
+     }
+     const r=19+226*ink,g=30+219*ink,bv=40+211*ink;
+     dest[i]=r+(255-r)*lift;dest[i+1]=g+(255-g)*lift;dest[i+2]=bv+(255-bv)*lift;dest[i+3]=255;
    }
-   if(darker>40){mask.data[i*4+3]=255;needsLight=true;}
  }
- root.classList.toggle("prism-ink",needsLight);
- if(!needsLight)return;
- ctx.putImageData(mask,0,0);
- for(const [k,v] of Object.entries({x:(face.left-box.left)/box.width,y:(face.top-box.top)/box.height,width:face.width/box.width,height:face.height/box.height}))inkFilter.setAttribute(k,v);
- inkFilter.setAttribute("href",inkCanvas.toDataURL());
+ ctx.putImageData(image,0,0);
 }
+function unwrapTunedLabels(){
+ for(const span of card.querySelectorAll("[data-tuned-label]"))span.replaceWith(...span.childNodes);
+}
+function wrapTunedLabels(panel){
+ for(const control of panel.querySelectorAll("button:not(.choice-menu button),.lens-shell")){
+   for(const node of [...control.childNodes]){
+     if(node.nodeType!==Node.TEXT_NODE||!node.textContent.trim())continue;
+     const span=document.createElement("span");span.dataset.tunedLabel="";
+     node.replaceWith(span);span.append(node);
+   }
+ }
+}
+const fillCanvas=document.createElement("canvas");
 const facetUnderlays=new Map();
 function clearFacetFills(){
  root.classList.remove("facet-busy");
@@ -678,10 +674,12 @@ function clearFacetFills(){
  facetUnderlays.clear();card.style.removeProperty("--facet-mask");
 }
 function paintFacetFills(panel,face,alpha,w,h){
- const ctx=inkCanvas.getContext("2d"),mask=ctx.createImageData(w,h);
+ if(fillCanvas.width!==w)fillCanvas.width=w;
+ if(fillCanvas.height!==h)fillCanvas.height=h;
+ const ctx=fillCanvas.getContext("2d"),mask=ctx.createImageData(w,h);
  for(let i=0;i<alpha.length;i++)mask.data[4*i+3]=alpha[i];
  ctx.putImageData(mask,0,0);
- card.style.setProperty("--facet-mask","url("+inkCanvas.toDataURL()+")");
+ card.style.setProperty("--facet-mask","url("+fillCanvas.toDataURL()+")");
  for(const control of panel.querySelectorAll(".lens-answers label,.lens-editor,.lens-terminal")){
    const box=control.getBoundingClientRect();
    if(!box.width||!box.height)continue;
@@ -706,21 +704,25 @@ function clearLucentInk(){
 }
 function updateLucentInk(glyphs,w,h,fillAlpha,busy){
  clearLucentInk();
- if(!glyphs||(!fillAlpha&&!glyphs.some(value=>value))){clearFacetFills();return;}
- inkCanvas.width=w;inkCanvas.height=h;
- const ctx=inkCanvas.getContext("2d"),image=ctx.createImageData(w,h);
- for(let i=0;i<glyphs.length;i++){
-   const t=glyphs[i]/255;
-   image.data.set([24+217*t,37+209*t,48+201*t,255],i*4);
+ if(!glyphs||(!fillAlpha&&!glyphs.some(value=>value))){clearFacetFills();unwrapTunedLabels();return;}
+ if(tunesText())tunedGlyphImage(glyphs,w,h);
+ else{
+   inkCanvas.width=w;inkCanvas.height=h;
+   const ctx=inkCanvas.getContext("2d"),image=ctx.createImageData(w,h);
+   for(let i=0;i<glyphs.length;i++){
+     const t=glyphs[i]/255;
+     image.data.set([24+217*t,37+209*t,48+201*t,255],i*4);
+   }
+   ctx.putImageData(image,0,0);
  }
- ctx.putImageData(image,0,0);
  const face=card.getBoundingClientRect(),panel=card.querySelector('[data-show="'+kind+'"]');
  card.style.setProperty("--glyph-map","url("+inkCanvas.toDataURL()+")");
  card.style.setProperty("--glyph-size",face.width+"px "+face.height+"px");
  // Only the ink of these elements samples the map. A checked row and the
  // command panel have light surfaces and keep their native foreground.
  const labels="h3,.lens-purpose,.lens-type span,.lens-done-status,.lens-location span,.lens-location code,.lens-answers label:not(:has(:checked)) span,.open-label,.open-short,.lens-receipt";
- const extra=fillAlpha?",.lens-answers label:has(:checked) span,.lens-command":"";
+ if(tunesText())wrapTunedLabels(panel);
+ const extra=(fillAlpha?",.lens-answers label:has(:checked) span,.lens-command":"")+(tunesText()?",[data-tuned-label],.lens-editor":"");
  if(fillAlpha){paintFacetFills(panel,face,fillAlpha,w,h);root.classList.toggle("facet-busy",busy);}
  for(const el of panel.querySelectorAll(labels+extra)){
    const box=el.getBoundingClientRect();
@@ -761,13 +763,14 @@ window.renderPreview=({kind:nextKind,mat:nextMaterial,background:nextScene,rende
  const system=nextMaterial==="rim"&&renderer==="system";
  const backgroundChanged=scene!==nextScene;
  if(kind===nextKind&&material===nextMaterial&&!backgroundChanged&&root.classList.contains("system")===system)return;
+ if(tunesText())unwrapTunedLabels();
  if(usesFacetSurface())clearFacetFills();
- if(material==="lucent"||usesFacetSurface())clearLucentInk();
+ if(usesFacetSurface())clearLucentInk();
  kind=nextKind;material=nextMaterial;scene=nextScene;
  root.dataset.kind=kind;
  root.dataset.material=material==="soft"?"soft":"crystal";
  root.classList.toggle("system",system);
- root.classList.remove("prism-ink");
+ root.classList.toggle("tuned-text",tunesText());
  resetPreview();size(true,backgroundChanged);
 };
 const ro=new ResizeObserver(()=>size());ro.observe(stage);ro.observe(card);

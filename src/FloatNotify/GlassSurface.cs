@@ -6,22 +6,25 @@ using Point = System.Windows.Point;
 
 namespace FloatNotify;
 
-internal enum GlassMaterial { Liquid, LiquidSystem, Frosted, Prism, Lucent, Facet, Unlined }
+internal enum GlassMaterial { Liquid, LiquidSystem, Frosted, Facet, Unlined, ClearInk, OverlapInk }
 
 internal static class GlassPreference
 {
     static readonly string path=Path.Combine(Audit.Folder,"material.txt");
     public static GlassMaterial Read()
     {
-        try { return File.Exists(path) ? File.ReadAllText(path).Trim() switch {
-            "unlined"=>GlassMaterial.Unlined,"facet"=>GlassMaterial.Facet,"lucent"=>GlassMaterial.Lucent,"prism"=>GlassMaterial.Prism,"frosted"=>GlassMaterial.Frosted,"liquid-system"=>GlassMaterial.LiquidSystem,_=>GlassMaterial.Liquid
-        } : GlassMaterial.Liquid; }
+        try { return File.Exists(path) ? Parse(File.ReadAllText(path)) : GlassMaterial.Liquid; }
         catch(Exception e) when(e is IOException or UnauthorizedAccessException){return GlassMaterial.Liquid;}
     }
+    internal static GlassMaterial Parse(string value) => value.Trim() switch {
+        "clear-ink"=>GlassMaterial.ClearInk, "overlap-ink"=>GlassMaterial.OverlapInk,
+        "unlined" or "lucent" or "prism"=>GlassMaterial.Unlined, "facet"=>GlassMaterial.Facet,
+        "frosted"=>GlassMaterial.Frosted, "liquid-system"=>GlassMaterial.LiquidSystem, _=>GlassMaterial.Liquid
+    };
     public static void Write(GlassMaterial material)
     {
         Directory.CreateDirectory(Audit.Folder);
-        File.WriteAllText(path+".tmp",material switch {GlassMaterial.Unlined=>"unlined",GlassMaterial.Facet=>"facet",GlassMaterial.Lucent=>"lucent",GlassMaterial.Prism=>"prism",GlassMaterial.Frosted=>"frosted",GlassMaterial.LiquidSystem=>"liquid-system",_=>"liquid"});
+        File.WriteAllText(path+".tmp",material switch {GlassMaterial.Unlined=>"unlined",GlassMaterial.Facet=>"facet",GlassMaterial.ClearInk=>"clear-ink",GlassMaterial.OverlapInk=>"overlap-ink",GlassMaterial.Frosted=>"frosted",GlassMaterial.LiquidSystem=>"liquid-system",_=>"liquid"});
         File.Move(path+".tmp",path,true);
     }
 }

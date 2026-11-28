@@ -26,9 +26,8 @@ internal partial class Card : Window, IDisposable
     readonly GlassSurface backdrop=new();
     readonly LiquidLens lens=new();
     readonly System.Windows.Threading.DispatcherTimer glassTimer=new(System.Windows.Threading.DispatcherPriority.Background);
-    GlassInk? glassInk;
-    GlassMaterial SurfaceMaterial => material==GlassMaterial.Unlined ? GlassMaterial.Facet : material;
-    bool UsesPixels => SurfaceMaterial is GlassMaterial.Liquid or GlassMaterial.Prism or GlassMaterial.Lucent or GlassMaterial.Facet;
+    bool UsesFacetSurface => material is GlassMaterial.Facet or GlassMaterial.Unlined or GlassMaterial.ClearInk or GlassMaterial.OverlapInk;
+    bool UsesPixels => material==GlassMaterial.Liquid || UsesFacetSurface;
     LucentInk? lucentInk;
     bool lensFailed;
     int idleFrames;
@@ -199,14 +198,12 @@ internal partial class Card : Window, IDisposable
     void ReleaseGlass()
     {
         glassTimer.Stop();
-        if(glassInk!=null){ (urgent?DialogFace:Hud).Effect=null;glassInk=null; }
         lucentInk?.Clear();lucentInk=null;
         lens.Dispose();backdrop.Dispose();LiveBackdrop=false;
         GlassShell.Background=null;
     }
     void RestoreShell()
     {
-        if(glassInk!=null)(urgent?DialogFace:Hud).Effect=null;
         GlassShell.Background=(Brush)FindResource(material==GlassMaterial.Frosted?"FrostedFace":"LiquidFace");
         GlassShell.BorderThickness=new Thickness(1.3);
         GlassShell.Child.Visibility=Visibility.Visible;
@@ -216,15 +213,10 @@ internal partial class Card : Window, IDisposable
         if(closed || !IsVisible || !IsLoaded || GlassShell.ActualWidth<1 || GlassShell.ActualHeight<1 || workArea.IsEmpty || positioning)return;
         if(UsesPixels && !lensFailed){
             if(covered && lens.Brush!=null)return;
-            int changed=lens.Draw(this,!urgent,SurfaceMaterial);
+            int changed=lens.Draw(this,!urgent,material,UsesFacetSurface);
             if(changed>=0){
-                if(changed>0 && material==GlassMaterial.Prism){
-                    var mask=lens.InkMask;
-                    if(mask!=null)(glassInk??=new GlassInk()).SetMask(mask);
-                    (urgent?DialogFace:Hud).Effect=mask==null?null:glassInk;
-                }
-                if(SurfaceMaterial is GlassMaterial.Lucent or GlassMaterial.Facet){
-                    if(lens.InkMask!=null)(lucentInk??=new()).Apply(this,urgent?DialogFace:Hud,lens.InkMask.ImageSource,lens.FillMask,material==GlassMaterial.Facet && lens.BusyBackdrop);
+                if(UsesFacetSurface){
+                    if(lens.InkMask!=null)(lucentInk??=new()).Apply(this,urgent?DialogFace:Hud,lens.InkMask.ImageSource,lens.TextInk,lens.FillMask,material==GlassMaterial.Facet && lens.BusyBackdrop);
                     else lucentInk?.Clear();
                 }
                 if(lens.Brush!=null && GlassShell.Background!=lens.Brush){

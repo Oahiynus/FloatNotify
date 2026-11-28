@@ -34,7 +34,7 @@ internal sealed class LucentInk
     readonly Dictionary<FrameworkElement,Entry> active=new();
     readonly HashSet<FrameworkElement> visible=new();
 
-    public void Apply(Card card, FrameworkElement panel, ImageSource source, ImageSource? fillMask, bool busyBackdrop)
+    public void Apply(Card card, FrameworkElement panel, ImageSource source, ImageSource? textInk, ImageSource? fillMask, bool busyBackdrop)
     {
         visible.Clear();
         if(fillMask!=null)(fills??=new FacetFills(card)).BeginFrame(fillMask);
@@ -56,16 +56,17 @@ internal sealed class LucentInk
                     _=>null
                 };
                 if(property!=null){
+                    var ink=e is TextBlock or TextBox ? textInk??source : source;
                     var shell=card.GlassShell;
                     var pos=e.TranslatePoint(new Point(),shell);
                     var rect=new Rect(-pos.X,-pos.Y,shell.ActualWidth,shell.ActualHeight);
                     if(!active.TryGetValue(e,out var entry)){
                         object original=(object?)BindingOperations.GetBindingBase(e,property)??e.ReadLocalValue(property);
-                        var brush=new ImageBrush(source){Stretch=Stretch.Fill,ViewportUnits=BrushMappingMode.Absolute,Viewport=rect};
+                        var brush=new ImageBrush(ink){Stretch=Stretch.Fill,ViewportUnits=BrushMappingMode.Absolute,Viewport=rect};
                         active[e]=entry=new Entry(property,original,brush);
                         e.SetValue(property,brush);
                     }else{
-                        if(entry.Brush.ImageSource!=source)entry.Brush.ImageSource=source;
+                        if(entry.Brush.ImageSource!=ink)entry.Brush.ImageSource=ink;
                         if(entry.Brush.Viewport!=rect)entry.Brush.Viewport=rect;
                     }
                     if(fillMask!=null && (e is TextBlock or TextBox)){
