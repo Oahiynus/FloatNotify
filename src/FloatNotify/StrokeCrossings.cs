@@ -12,10 +12,10 @@ namespace FloatNotify;
 // clips the pigment back to the background stroke. The live text is drawn above.
 internal sealed class StrokeCrossings : IDisposable
 {
-    readonly Card card;
     readonly Grid parent;
     readonly Grid layer=new(){IsHitTestVisible=false,ClipToBounds=true,Opacity=.80};
     readonly Canvas letters=new();
+    readonly RectangleGeometry? shellClip;
     readonly ImageBrush detail=new(){Stretch=Stretch.Fill};
     readonly Dictionary<FrameworkElement,Rectangle> runs=new();
     readonly HashSet<FrameworkElement> seen=new();
@@ -34,13 +34,19 @@ internal sealed class StrokeCrossings : IDisposable
         }
     }
 
-    internal StrokeCrossings(Card card){
-        this.card=card;
+    internal StrokeCrossings(Card card,bool deepen=false){
         parent=(Grid)card.GlassShell.Parent;
+        if(deepen){
+            // The desktop mask covers the whole shell. Give both opacity masks
+            // those exact drawing bounds, even when only one short label is visible.
+            letters.Background=layer.Background=System.Windows.Media.Brushes.Transparent;
+            layer.Opacity=.36;
+        }
         var soften=new Grid{Effect=new BlurEffect{Radius=3,KernelType=KernelType.Gaussian}};
         letters.OpacityMask=layer.OpacityMask=detail;
         soften.Children.Add(letters);
         var coverage=new Grid{Effect=CrossingCoverage.Shared};
+        if(deepen)coverage.Clip=shellClip=new RectangleGeometry();
         coverage.Children.Add(soften);
         layer.Children.Add(coverage);
         parent.Children.Insert(parent.Children.IndexOf(card.GlassShell)+1,layer);
@@ -48,6 +54,10 @@ internal sealed class StrokeCrossings : IDisposable
 
     internal void BeginFrame(ImageSource marks){
         seen.Clear();
+        if(shellClip!=null){
+            var bounds=new Rect(parent.RenderSize);
+            if(shellClip.Rect!=bounds)shellClip.Rect=bounds;
+        }
         if(detail.ImageSource!=marks)detail.ImageSource=marks;
     }
 

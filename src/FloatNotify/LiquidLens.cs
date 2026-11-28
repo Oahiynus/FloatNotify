@@ -21,7 +21,6 @@ internal sealed class LiquidLens : IDisposable
     public WriteableBitmap? CrossingMask {get;private set;}
     public WriteableBitmap? TextInk {get;private set;}
     public WriteableBitmap? FillMask {get;private set;}
-    public bool BusyBackdrop {get;private set;}
     public ImageBrush? InkMask { get; private set; }
     Zone[] zones=[];
     bool layoutDirty=true;
@@ -62,18 +61,17 @@ internal sealed class LiquidLens : IDisposable
             int stride=mw*(inkMask.Format.BitsPerPixel/8);
             if(FillMask==null || FillMask.PixelWidth!=mw || FillMask.PixelHeight!=mh)
                 FillMask=new WriteableBitmap(mw,mh,96,96,PixelFormat.Pbgra32,null);
-            var fill=LiquidFillMask(lens,out int busy);
+            var fill=LiquidFillMask(lens,out _);
             FillMask.WritePixels(new Int32Rect(0,0,mw,mh),fill,checked(stride*mh),stride);
-            BusyBackdrop=busy!=0;
-            if(material is GlassMaterial.ClearInk or GlassMaterial.OverlapInk or GlassMaterial.CrossInk){
-                int inkMode=material switch {GlassMaterial.CrossInk=>2,GlassMaterial.OverlapInk=>1,_=>0};
-                var ink=LiquidTextInk(lens,inkMode,out int tw,out int th);
+            if(material is GlassMaterial.OverlapInk or GlassMaterial.CrossInk or GlassMaterial.DeepInk){
+                bool crossingsEnabled=material is GlassMaterial.CrossInk or GlassMaterial.DeepInk;
+                var ink=LiquidTextInk(lens,crossingsEnabled?2:1,out int tw,out int th);
                 if(ink==IntPtr.Zero)return -1;
                 if(TextInk==null || TextInk.PixelWidth!=tw || TextInk.PixelHeight!=th)
                     TextInk=new WriteableBitmap(tw,th,96,96,PixelFormat.Bgra32,null);
                 var bounds=new Int32Rect(0,0,tw,th);
                 TextInk.WritePixels(bounds,ink,checked(tw*th*4),tw*4);
-                if(material==GlassMaterial.CrossInk){
+                if(crossingsEnabled){
                     var crossings=LiquidCrossings(lens);
                     if(crossings==IntPtr.Zero)CrossingMask=null;
                     else{

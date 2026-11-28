@@ -2,7 +2,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
-using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using RadioButton = System.Windows.Controls.RadioButton;
 using TextBox = System.Windows.Controls.TextBox;
@@ -17,32 +16,23 @@ internal sealed class LucentInk
 {
     sealed record Entry(DependencyProperty Property, object Original, ImageBrush Brush);
     FacetFills? fills;
-    StrokeCrossings? crossings;
-    sealed class FacetGlyph : ShaderEffect
-    {
-        static readonly DependencyProperty InputProperty=RegisterPixelShaderSamplerProperty("Input",typeof(FacetGlyph),0);
-        public static readonly FacetGlyph Shared=new();
-        FacetGlyph(){
-            using var code=typeof(FacetGlyph).Assembly.GetManifestResourceStream("FloatNotify.FacetGlyph.ps")
-                ?? throw new InvalidOperationException("缺少棱光字形着色器。");
-            var shader=new PixelShader();shader.SetStreamSource(code);shader.Freeze();
-            PixelShader=shader;DdxUvDdyUvRegisterIndex=0;
-            PaddingLeft=PaddingRight=PaddingTop=PaddingBottom=1;
-            UpdateShaderValue(InputProperty);
-            Freeze();
-        }
-    }
+    readonly List<StrokeCrossings> crossings=[];
     readonly Dictionary<FrameworkElement,Entry> active=new();
     readonly HashSet<FrameworkElement> visible=new();
 
-    public void Apply(Card card, FrameworkElement panel, ImageSource source, ImageSource? textInk, ImageSource? fillMask, ImageSource? crossingMask, bool busyBackdrop)
+    public void Apply(Card card, FrameworkElement panel, ImageSource source, ImageSource? textInk, ImageSource? fillMask, ImageSource? crossingMask, bool deeperCrossings)
     {
         visible.Clear();
         if(fillMask!=null)(fills??=new FacetFills(card)).BeginFrame(fillMask);
-        if(crossingMask!=null)(crossings??=new StrokeCrossings(card)).BeginFrame(crossingMask);
-        else{crossings?.Dispose();crossings=null;}
+        if(crossingMask!=null){
+            if(crossings.Count==0){
+                crossings.Add(new StrokeCrossings(card));
+                if(deeperCrossings)crossings.Add(new StrokeCrossings(card,deepen:true));
+            }
+            foreach(var layer in crossings)layer.BeginFrame(crossingMask);
+        }else ClearCrossings();
         Visit(panel);
-        crossings?.EndFrame();
+        foreach(var layer in crossings)layer.EndFrame();
         fills?.EndFrame();
         foreach(var element in active.Keys.Where(e=>!visible.Contains(e)).ToArray())Restore(element);
 
@@ -73,11 +63,7 @@ internal sealed class LucentInk
                         if(entry.Brush.ImageSource!=ink)entry.Brush.ImageSource=ink;
                         if(entry.Brush.Viewport!=rect)entry.Brush.Viewport=rect;
                     }
-                    if(fillMask!=null && (e is TextBlock or TextBox)){
-                        if(busyBackdrop && e.Effect==null)e.Effect=FacetGlyph.Shared;
-                        else if(!busyBackdrop && e.Effect is FacetGlyph)e.ClearValue(UIElement.EffectProperty);
-                    }
-                    if(crossings!=null && e is TextBlock or TextBox)crossings.Visit(e,pos);
+                    if(e is TextBlock or TextBox)foreach(var layer in crossings)layer.Visit(e,pos);
                     visible.Add(e);
                     return;
                 }
@@ -87,14 +73,17 @@ internal sealed class LucentInk
     }
     void Restore(FrameworkElement element){
         var entry=active[element];
-        if(element.Effect is FacetGlyph)element.ClearValue(UIElement.EffectProperty);
         if(entry.Original==DependencyProperty.UnsetValue)element.ClearValue(entry.Property);
         else if(entry.Original is BindingBase binding)BindingOperations.SetBinding(element,entry.Property,binding);
         else element.SetValue(entry.Property,entry.Original);
         active.Remove(element);
     }
+    void ClearCrossings(){
+        foreach(var layer in crossings)layer.Dispose();
+        crossings.Clear();
+    }
     public void Clear(){
-        crossings?.Dispose();crossings=null;
+        ClearCrossings();
         fills?.Clear();fills=null;
         foreach(var element in active.Keys.ToArray())Restore(element);
         visible.Clear();

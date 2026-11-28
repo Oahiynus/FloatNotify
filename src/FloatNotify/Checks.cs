@@ -31,10 +31,11 @@ internal static class Checks
         Ok(response.Resolves(chat,[desktop]) && !response.Resolves(chat,[sessionRef with{Id="server/0"}]) &&
             !response.Resolves(chat,[desktop with{Id="other/0"}]),"desktop replies require the matching desktop instance and request");
         Ok(!response.Resolves(chat,aliases) && response.Resolves(chat,[desktop with{CallId="call"},sessionRef]),"legacy time-linked history cannot close a structured question on an unverified receipt");
-        foreach(var old in new[]{"prism","lucent"})
+        foreach(var old in new[]{"prism","lucent","facet"})
             Ok(GlassPreference.Parse(old)==GlassMaterial.Unlined,"retired glass preference "+old);
-        Ok(GlassPreference.Parse("clear-ink")==GlassMaterial.ClearInk && GlassPreference.Parse("overlap-ink")==GlassMaterial.OverlapInk,"two distinct text treatments");
+        Ok(GlassPreference.Parse("clear-ink")==GlassMaterial.OverlapInk && GlassPreference.Parse("overlap-ink")==GlassMaterial.OverlapInk,"retired clear ink follows overlap ink");
         Ok(GlassPreference.Parse("cross-ink")==GlassMaterial.CrossInk,"crossing-only ink is a distinct appearance");
+        Ok(GlassPreference.Parse("deep-ink")==GlassMaterial.DeepInk,"deeper crossing ink is a distinct appearance");
         CheckReleaseUpdates(Ok);
         CheckUpdateDownloads(Ok);
         CheckQuestionIdentity(chat,turn,Ok);
