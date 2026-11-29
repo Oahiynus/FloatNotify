@@ -23,10 +23,11 @@ internal sealed class FacetFills(Card card) : IMultiValueConverter
     ImageSource? source;
 
     public void BeginFrame(ImageSource mask){source=mask;seen.Clear();}
-    public void Visit(Border border){
+    public void Visit(Border border,bool paperFrame){
         var option=border.TemplatedParent as RadioButton;
         bool row=option!=null && border.Name=="Row";
-        if(!row && border!=card.EditorFrame && border!=card.ContextBox)return;
+        bool tint=card.UsesDaylightAnswer && !paperFrame && border.Name=="SelectionTint";
+        if(!row && !tint && border!=card.EditorFrame && border!=card.ContextBox)return;
         seen.Add(border);
         var shell=card.GlassShell;
         var pos=border.TranslatePoint(new Point(),shell);
@@ -38,6 +39,11 @@ internal sealed class FacetFills(Card card) : IMultiValueConverter
             return;
         }
         var mask=new ImageBrush(source){Stretch=Stretch.Fill,Viewbox=box};
+        if(tint){
+            fills[border]=new Fill(border.ReadLocalValue(Border.BackgroundProperty),mask);
+            border.Background=DaylightSelection((SolidColorBrush)card.FindResource("ActiveAnswerTint"),mask);
+            return;
+        }
         var paint=new GeometryDrawing(border.Background,null,new RectangleGeometry(new Rect(0,0,1,1)));
         if(row){
             var states=new MultiBinding{Converter=this};
@@ -48,6 +54,18 @@ internal sealed class FacetFills(Card card) : IMultiValueConverter
         var layer=new DrawingGroup{OpacityMask=mask};layer.Children.Add(paint);
         fills[border]=new Fill(border.ReadLocalValue(Border.BackgroundProperty),mask);
         border.Background=new DrawingBrush(layer){Stretch=Stretch.Fill};
+    }
+    // Mix the two tint colors before applying the single, uniform overlay opacity.
+    // Paper uses the template tint directly, including when the paper fill is attenuated.
+    static DrawingBrush DaylightSelection(SolidColorBrush daylight, ImageBrush mask)
+    {
+        var tile=new RectangleGeometry(new Rect(0,0,1,1));
+        var blue=new DrawingGroup{OpacityMask=mask};
+        blue.Children.Add(new GeometryDrawing(new SolidColorBrush(daylight.Color),null,tile));
+        var glass=new DrawingGroup();
+        glass.Children.Add(new GeometryDrawing(System.Windows.Media.Brushes.White,null,tile));
+        glass.Children.Add(blue);
+        return new DrawingBrush(glass){Opacity=daylight.Opacity};
     }
     object IMultiValueConverter.Convert(object[] values,Type type,object parameter,CultureInfo culture)=>
         values[0] is true?selected:values[1] is true?hover:normal;

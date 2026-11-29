@@ -114,6 +114,9 @@ html:has(#glass-answer-type-trial){scrollbar-gutter:stable}
  #glass-answer-type-trial.accent-answer .lens-answers label:has(:checked)::before{content:"";position:absolute;inset:0;border-radius:inherit;background:#66a8f018;z-index:-1;pointer-events:none}
  #glass-answer-type-trial.snow-answer .lens-answers label:has(:checked){background:rgb(255 255 255 / 75%)}
  #glass-answer-type-trial.snow-answer .lens-answers label:has(:checked)::before{background:rgb(255 255 255 / 17%)}
+ #glass-answer-type-trial.daylight-answer .lens-answers label:has(:checked){background:rgb(255 255 255 / 75%)}
+ #glass-answer-type-trial.daylight-answer .lens-answers label:has(:checked)::before{background:#b9d9ff;opacity:.19}
+ #glass-answer-type-trial.daylight-answer .lens-answers label.daylight-local:has(:checked)::before{background:white var(--facet-mask) var(--daylight-origin) / var(--glyph-size) no-repeat}
  #glass-answer-type-trial.moon-answer{--moon-answer:218 232 245}
  #glass-answer-type-trial.moon-answer .lens-answers label:has(:checked){background:rgb(var(--moon-answer) / 73%)}
  #glass-answer-type-trial.moon-answer .lens-answers label:has(:checked)::before{background:rgb(var(--moon-answer) / 15.7%)}
@@ -185,7 +188,7 @@ const root=document.getElementById("glass-answer-type-trial");
 const stage=root.querySelector(".lens-stage"), card=root.querySelector(".lens-card");
 const wall=root.querySelector(".lens-wall"), lens=root.querySelector(".lens-optics");
 let kind,material,scene;
-function usesPaper(){return material==="paperInk"||material==="azureInk"||material==="pearlInk"||material==="moonInk"||material==="snowInk";}
+function usesPaper(){return material==="paperInk"||material==="azureInk"||material==="pearlInk"||material==="moonInk"||material==="snowInk"||material==="daylightInk";}
 const code=root.querySelector(".lens-command"), fold=root.querySelector(".lens-fold");
 function setCodeExpanded(expanded){
  fold.setAttribute("aria-expanded",String(expanded));
@@ -765,15 +768,20 @@ const fillCanvas=document.createElement("canvas");
 const facetUnderlays=new Map();
 function clearFacetFills(){
  for(const [control,layer] of facetUnderlays){
-   control.classList.remove("facet-fill");layer.remove();
+   control.classList.remove("facet-fill","daylight-local");control.style.removeProperty("--daylight-origin");layer.remove();
  }
  facetUnderlays.clear();card.style.removeProperty("--facet-mask");
 }
-function paintFacetFills(panel,face,alpha,w,h){
+function paintFacetFills(panel,face,alpha,w,h,paperStrength){
  if(fillCanvas.width!==w)fillCanvas.width=w;
  if(fillCanvas.height!==h)fillCanvas.height=h;
  const ctx=fillCanvas.getContext("2d"),mask=ctx.createImageData(w,h);
- for(let i=0;i<alpha.length;i++)mask.data[4*i+3]=alpha[i];
+ // Mask consumers use the alpha channel. The daylight tint also uses the blue RGB.
+ const daylight=material==="daylightInk" && !paperStrength;
+ for(let i=0;i<alpha.length;i++){
+   if(daylight)mask.data.set([185,217,255],4*i);
+   mask.data[4*i+3]=alpha[i];
+ }
  ctx.putImageData(mask,0,0);
  card.style.setProperty("--facet-mask","url("+fillCanvas.toDataURL()+")");
  for(const control of panel.querySelectorAll(".lens-answers label,.lens-editor,.lens-terminal")){
@@ -788,6 +796,10 @@ function paintFacetFills(panel,face,alpha,w,h){
      borderRadius:paint.borderRadius,border:paint.borderTopWidth+" solid transparent",
      backgroundImage:paint.backgroundImage,backgroundColor:paint.backgroundColor,
      maskPosition:(-x)+"px "+(-y)+"px",maskOrigin:"border-box"});
+   if(control.matches("label")){
+     control.classList.toggle("daylight-local",daylight);
+     if(daylight)control.style.setProperty("--daylight-origin",(-x-1)+"px "+(-y-1)+"px");
+   }
    control.classList.add("facet-fill");
  }
 }
@@ -821,7 +833,7 @@ function updateLucentInk(glyphs,w,h,fillAlpha,strokeSamples,paperStrength){
  const labels="h3,.lens-purpose,.lens-type span,.lens-done-status,.lens-location span,.lens-location code,.lens-answers label:not(:has(:checked)) span,.open-label,.open-short,.lens-receipt";
  if(usesPaper())wrapTunedLabels(panel);
  const extra=(fillAlpha?",.lens-answers label:has(:checked) span,.lens-command":"")+(usesPaper()?",[data-tuned-label],.lens-editor":"");
- if(fillAlpha)paintFacetFills(panel,face,fillAlpha,w,h);
+ if(fillAlpha)paintFacetFills(panel,face,fillAlpha,w,h,paperStrength);
  for(const el of panel.querySelectorAll(labels+extra)){
    const box=el.getBoundingClientRect();
    if(!box.width)continue;
@@ -871,10 +883,11 @@ window.renderPreview=({kind:nextKind,mat:nextMaterial,background:nextScene,rende
  root.dataset.material=material==="soft"?"soft":"crystal";
  root.classList.toggle("system",system);
  root.classList.toggle("tuned-text",usesPaper());
- root.classList.toggle("accent-answer",material==="azureInk"||material==="pearlInk"||material==="moonInk"||material==="snowInk");
+ root.classList.toggle("accent-answer",material==="azureInk"||material==="pearlInk"||material==="moonInk"||material==="snowInk"||material==="daylightInk");
  root.classList.toggle("pearl-answer",material==="pearlInk");
  root.classList.toggle("moon-answer",material==="moonInk");
  root.classList.toggle("snow-answer",material==="snowInk");
+ root.classList.toggle("daylight-answer",material==="daylightInk");
  resetPreview();size(true,backgroundChanged);
 };
 const ro=new ResizeObserver(()=>size());ro.observe(stage);ro.observe(card);

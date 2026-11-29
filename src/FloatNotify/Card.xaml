@@ -42,6 +42,7 @@
   <SolidColorBrush x:Key="MoonAnswerTint" Color="{StaticResource MoonAnswerColor}" Opacity=".157"/>
   <SolidColorBrush x:Key="SnowAnswerGlass" Color="White" Opacity=".75"/>
   <SolidColorBrush x:Key="SnowAnswerTint" Color="White" Opacity=".17"/>
+  <SolidColorBrush x:Key="DaylightAnswerTint" Color="#B9D9FF" Opacity=".19"/>
   <!-- All three discs use the same drawing coordinates, including at fractional display scale. -->
   <DrawingBrush x:Key="CenteredAnswerMark" ViewboxUnits="Absolute" Viewbox="0,0,14,14">
    <DrawingBrush.Drawing><DrawingGroup>

@@ -28,7 +28,8 @@ internal partial class Card : Window, IDisposable
     readonly System.Windows.Threading.DispatcherTimer glassTimer=new(System.Windows.Threading.DispatcherPriority.Background);
     public static readonly DependencyProperty AccentAnswerProperty=DependencyProperty.Register(nameof(AccentAnswer),typeof(bool),typeof(Card));
     public bool AccentAnswer => (bool)GetValue(AccentAnswerProperty);
-    bool UsesFacetSurface => material is GlassMaterial.PaperInk or GlassMaterial.AzureInk or GlassMaterial.PearlInk or GlassMaterial.MoonInk or GlassMaterial.SnowInk;
+    internal bool UsesDaylightAnswer => material==GlassMaterial.DaylightInk;
+    bool UsesFacetSurface => material is GlassMaterial.PaperInk or GlassMaterial.AzureInk or GlassMaterial.PearlInk or GlassMaterial.MoonInk or GlassMaterial.SnowInk or GlassMaterial.DaylightInk;
     bool UsesPixels => material==GlassMaterial.Liquid || UsesFacetSurface;
     LucentInk? lucentInk;
     bool lensFailed;
@@ -195,11 +196,11 @@ internal partial class Card : Window, IDisposable
         ReleaseGlass();
         material=value;lensFailed=false;
         Resources["ActiveAnswerGlass"]=FindResource(value switch {
-            GlassMaterial.SnowInk=>"SnowAnswerGlass",GlassMaterial.MoonInk=>"MoonAnswerGlass",_=>"SelectedAnswerGlass"
+            GlassMaterial.DaylightInk or GlassMaterial.SnowInk=>"SnowAnswerGlass",GlassMaterial.MoonInk=>"MoonAnswerGlass",_=>"SelectedAnswerGlass"
         });
-        SetValue(AccentAnswerProperty,value is GlassMaterial.AzureInk or GlassMaterial.PearlInk or GlassMaterial.MoonInk or GlassMaterial.SnowInk);
+        SetValue(AccentAnswerProperty,value is GlassMaterial.AzureInk or GlassMaterial.PearlInk or GlassMaterial.MoonInk or GlassMaterial.SnowInk or GlassMaterial.DaylightInk);
         if(AccentAnswer)Resources["ActiveAnswerTint"]=FindResource(value switch {
-            GlassMaterial.SnowInk=>"SnowAnswerTint",GlassMaterial.MoonInk=>"MoonAnswerTint",GlassMaterial.PearlInk=>"PearlAnswerTint",_=>"AzureAnswerTint"
+            GlassMaterial.DaylightInk=>"DaylightAnswerTint",GlassMaterial.SnowInk=>"SnowAnswerTint",GlassMaterial.MoonInk=>"MoonAnswerTint",GlassMaterial.PearlInk=>"PearlAnswerTint",_=>"AzureAnswerTint"
         });
         RestoreShell();
         SyncGlass();
