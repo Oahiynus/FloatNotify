@@ -55,7 +55,7 @@ const row=(title,desc,control)=>'<div class="row"><div><strong>'+title+'</strong
 const toggle=(key,name,disabled=false)=>'<button aria-label="'+name+'" role="switch" class="switch" aria-checked="'+!!state.opts[key]+'" data-toggle="'+key+'" '+(disabled?'disabled':'')+'></button>';
 function appearance(){
  return head('弹窗外观','在下方预览材质和背景，或在桌面上试弹。')+
- '<div class="surface appearanceSettings">'+row('卡片材质','',segment('mat',{rim:'液态玻璃',clearEdgeInk:'素光 L · 清界',soft:'毛玻璃'},state.mat))+'<div id="renderrow" '+(state.mat==='soft'?'hidden':'')+'>'+row('折射方式','',segment('renderer',{pixels:'局部像素折射',system:'系统合成'},state.renderer))+'</div></div>'+
+ '<div class="surface appearanceSettings">'+row('卡片材质','',segment('mat',{rim:'液态玻璃',clearEdgeInk:'清透玻璃',soft:'磨砂玻璃'},state.mat))+'<div id="renderrow" '+(state.mat==='soft'?'hidden':'')+'>'+row('折射方式','',segment('renderer',{pixels:'局部像素折射',system:'系统合成'},state.renderer))+'</div></div>'+
  '<section class="previewPanel" aria-label="卡片预览"><div class="sectionhead previewHead"><h2>卡片预览</h2>'+segment('kind',{approval:labels.approval,question:labels.question,done:labels.done},state.kind)+'</div>'+
  '<div class="trywrap"><div class="stage"><iframe title="定稿卡片预览"></iframe></div><div class="footbar"><div class="toolbar"><label for="bg">预览背景</label><select id="bg"><option value="silk">彩色桌面</option><option value="paper">浅色文档</option><option value="editor">深色编辑器</option><option value="split">深浅窗口交界</option></select></div>'+button('trial',trialActive?'结束试弹':'3 秒后试弹','primary')+'</div><div class="subnote">点击后设置窗口会最小化，3 秒后卡片会出现在你正在使用的窗口上。</div></div></section>';}
 let updateInfo={phase:'idle',message:'',available:false};
