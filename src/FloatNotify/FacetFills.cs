@@ -27,18 +27,26 @@ internal sealed class FacetFills(Card card) : IMultiValueConverter
         var option=border.TemplatedParent as RadioButton;
         bool row=option!=null && border.Name=="Row";
         bool tint=card.UsesDaylightAnswer && !paperFrame && border.Name=="SelectionTint";
-        if(!row && !tint && border!=card.EditorFrame && border!=card.ContextBox)return;
+        var night=border.Name=="NightSelection"?card.NightSelectionMask:null;
+        if(!row && !tint && night==null && border!=card.EditorFrame && border!=card.ContextBox)return;
         seen.Add(border);
         var shell=card.GlassShell;
         var pos=border.TranslatePoint(new Point(),shell);
         var box=new Rect(pos.X/shell.ActualWidth,pos.Y/shell.ActualHeight,
             border.ActualWidth/shell.ActualWidth,border.ActualHeight/shell.ActualHeight);
+        var image=night??source;
         if(fills.TryGetValue(border,out var fill)){
             if(fill.Mask.Viewbox!=box)fill.Mask.Viewbox=box;
-            if(fill.Mask.ImageSource!=source)fill.Mask.ImageSource=source;
+            if(fill.Mask.ImageSource!=image)fill.Mask.ImageSource=image;
             return;
         }
-        var mask=new ImageBrush(source){Stretch=Stretch.Fill,Viewbox=box};
+        var mask=new ImageBrush(image){Stretch=Stretch.Fill,Viewbox=box};
+        if(night!=null){
+            mask.Opacity=.03;
+            fills[border]=new Fill(border.ReadLocalValue(Border.BackgroundProperty),mask);
+            border.Background=mask;
+            return;
+        }
         if(tint){
             fills[border]=new Fill(border.ReadLocalValue(Border.BackgroundProperty),mask);
             border.Background=DaylightSelection((SolidColorBrush)card.FindResource("ActiveAnswerTint"),mask);

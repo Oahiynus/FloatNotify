@@ -28,8 +28,9 @@ internal partial class Card : Window, IDisposable
     readonly System.Windows.Threading.DispatcherTimer glassTimer=new(System.Windows.Threading.DispatcherPriority.Background);
     public static readonly DependencyProperty AccentAnswerProperty=DependencyProperty.Register(nameof(AccentAnswer),typeof(bool),typeof(Card));
     public bool AccentAnswer => (bool)GetValue(AccentAnswerProperty);
-    internal bool UsesDaylightAnswer => material==GlassMaterial.DaylightInk;
-    bool UsesFacetSurface => material is GlassMaterial.PaperInk or GlassMaterial.AzureInk or GlassMaterial.PearlInk or GlassMaterial.MoonInk or GlassMaterial.SnowInk or GlassMaterial.DaylightInk;
+    internal bool UsesDaylightAnswer => material is GlassMaterial.DaylightInk or GlassMaterial.NightfallInk;
+    internal ImageSource? NightSelectionMask => lens.NightSelectionMask;
+    bool UsesFacetSurface => material is GlassMaterial.PaperInk or GlassMaterial.AzureInk or GlassMaterial.PearlInk or GlassMaterial.MoonInk or GlassMaterial.SnowInk or GlassMaterial.DaylightInk or GlassMaterial.NightfallInk;
     bool UsesPixels => material==GlassMaterial.Liquid || UsesFacetSurface;
     LucentInk? lucentInk;
     bool lensFailed;
@@ -196,11 +197,11 @@ internal partial class Card : Window, IDisposable
         ReleaseGlass();
         material=value;lensFailed=false;
         Resources["ActiveAnswerGlass"]=FindResource(value switch {
-            GlassMaterial.DaylightInk or GlassMaterial.SnowInk=>"SnowAnswerGlass",GlassMaterial.MoonInk=>"MoonAnswerGlass",_=>"SelectedAnswerGlass"
+            GlassMaterial.NightfallInk or GlassMaterial.DaylightInk or GlassMaterial.SnowInk=>"SnowAnswerGlass",GlassMaterial.MoonInk=>"MoonAnswerGlass",_=>"SelectedAnswerGlass"
         });
-        SetValue(AccentAnswerProperty,value is GlassMaterial.AzureInk or GlassMaterial.PearlInk or GlassMaterial.MoonInk or GlassMaterial.SnowInk or GlassMaterial.DaylightInk);
+        SetValue(AccentAnswerProperty,value is GlassMaterial.AzureInk or GlassMaterial.PearlInk or GlassMaterial.MoonInk or GlassMaterial.SnowInk or GlassMaterial.DaylightInk or GlassMaterial.NightfallInk);
         if(AccentAnswer)Resources["ActiveAnswerTint"]=FindResource(value switch {
-            GlassMaterial.DaylightInk=>"DaylightAnswerTint",GlassMaterial.SnowInk=>"SnowAnswerTint",GlassMaterial.MoonInk=>"MoonAnswerTint",GlassMaterial.PearlInk=>"PearlAnswerTint",_=>"AzureAnswerTint"
+            GlassMaterial.NightfallInk or GlassMaterial.DaylightInk=>"DaylightAnswerTint",GlassMaterial.SnowInk=>"SnowAnswerTint",GlassMaterial.MoonInk=>"MoonAnswerTint",GlassMaterial.PearlInk=>"PearlAnswerTint",_=>"AzureAnswerTint"
         });
         RestoreShell();
         SyncGlass();
@@ -223,7 +224,7 @@ internal partial class Card : Window, IDisposable
         if(closed || !IsVisible || !IsLoaded || GlassShell.ActualWidth<1 || GlassShell.ActualHeight<1 || workArea.IsEmpty || positioning)return;
         if(UsesPixels && !lensFailed){
             if(covered && lens.Brush!=null)return;
-            int changed=lens.Draw(this,!urgent,UsesFacetSurface);
+            int changed=lens.Draw(this,!urgent,UsesFacetSurface,material==GlassMaterial.NightfallInk && Options.IsVisible);
             if(changed>=0){
                 if(UsesFacetSurface){
                     if(lens.InkMask!=null)(lucentInk??=new()).Apply(this,urgent?DialogFace:Hud,lens.InkMask.ImageSource,lens.TextInk,lens.FillMask,lens.CrossingMask,lens.PaperFrame);

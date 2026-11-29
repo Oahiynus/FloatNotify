@@ -117,6 +117,11 @@ html:has(#glass-answer-type-trial){scrollbar-gutter:stable}
  #glass-answer-type-trial.daylight-answer .lens-answers label:has(:checked){background:rgb(255 255 255 / 75%)}
  #glass-answer-type-trial.daylight-answer .lens-answers label:has(:checked)::before{background:#b9d9ff;opacity:.19}
  #glass-answer-type-trial.daylight-answer .lens-answers label.daylight-local:has(:checked)::before{background:white var(--facet-mask) var(--daylight-origin) / var(--glyph-size) no-repeat}
+ #glass-answer-type-trial.nightfall-answer .lens-answers label.daylight-local:has(:checked)::after{
+   content:"";position:absolute;inset:0;border-radius:inherit;z-index:-1;pointer-events:none;background:white;opacity:.03;
+   mask-image:linear-gradient(white,white),var(--facet-mask);mask-position:0 0,var(--daylight-origin);
+   mask-size:100% 100%,var(--glyph-size);mask-repeat:no-repeat;mask-composite:subtract
+ }
  #glass-answer-type-trial.moon-answer{--moon-answer:218 232 245}
  #glass-answer-type-trial.moon-answer .lens-answers label:has(:checked){background:rgb(var(--moon-answer) / 73%)}
  #glass-answer-type-trial.moon-answer .lens-answers label:has(:checked)::before{background:rgb(var(--moon-answer) / 15.7%)}
@@ -188,7 +193,8 @@ const root=document.getElementById("glass-answer-type-trial");
 const stage=root.querySelector(".lens-stage"), card=root.querySelector(".lens-card");
 const wall=root.querySelector(".lens-wall"), lens=root.querySelector(".lens-optics");
 let kind,material,scene;
-function usesPaper(){return material==="paperInk"||material==="azureInk"||material==="pearlInk"||material==="moonInk"||material==="snowInk"||material==="daylightInk";}
+function usesDaylight(){return material==="daylightInk"||material==="nightfallInk";}
+function usesPaper(){return material==="paperInk"||material==="azureInk"||material==="pearlInk"||material==="moonInk"||material==="snowInk"||usesDaylight();}
 const code=root.querySelector(".lens-command"), fold=root.querySelector(".lens-fold");
 function setCodeExpanded(expanded){
  fold.setAttribute("aria-expanded",String(expanded));
@@ -777,7 +783,7 @@ function paintFacetFills(panel,face,alpha,w,h,paperStrength){
  if(fillCanvas.height!==h)fillCanvas.height=h;
  const ctx=fillCanvas.getContext("2d"),mask=ctx.createImageData(w,h);
  // Mask consumers use the alpha channel. The daylight tint also uses the blue RGB.
- const daylight=material==="daylightInk" && !paperStrength;
+ const daylight=usesDaylight() && !paperStrength;
  for(let i=0;i<alpha.length;i++){
    if(daylight)mask.data.set([185,217,255],4*i);
    mask.data[4*i+3]=alpha[i];
@@ -883,11 +889,12 @@ window.renderPreview=({kind:nextKind,mat:nextMaterial,background:nextScene,rende
  root.dataset.material=material==="soft"?"soft":"crystal";
  root.classList.toggle("system",system);
  root.classList.toggle("tuned-text",usesPaper());
- root.classList.toggle("accent-answer",material==="azureInk"||material==="pearlInk"||material==="moonInk"||material==="snowInk"||material==="daylightInk");
+ root.classList.toggle("accent-answer",material==="azureInk"||material==="pearlInk"||material==="moonInk"||material==="snowInk"||usesDaylight());
  root.classList.toggle("pearl-answer",material==="pearlInk");
  root.classList.toggle("moon-answer",material==="moonInk");
  root.classList.toggle("snow-answer",material==="snowInk");
- root.classList.toggle("daylight-answer",material==="daylightInk");
+ root.classList.toggle("daylight-answer",usesDaylight());
+ root.classList.toggle("nightfall-answer",material==="nightfallInk");
  resetPreview();size(true,backgroundChanged);
 };
 const ro=new ResizeObserver(()=>size());ro.observe(stage);ro.observe(card);

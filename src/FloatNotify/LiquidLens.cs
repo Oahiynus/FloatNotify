@@ -22,13 +22,15 @@ internal sealed class LiquidLens : IDisposable
     public WriteableBitmap? CrossingMask {get;private set;}
     public WriteableBitmap? TextInk {get;private set;}
     public WriteableBitmap? FillMask {get;private set;}
+    public WriteableBitmap? NightSelectionMask {get;private set;}
+    int[] nightPixels=[];
     public ImageBrush? InkMask { get; private set; }
     Zone[] zones=[];
     bool layoutDirty=true;
     public ImageBrush? Brush { get; private set; }
     public void InvalidateLayout() => layoutDirty=true;
 
-    public int Draw(Card card, bool hud, bool facet)
+    public int Draw(Card card, bool hud, bool facet, bool nightSelection)
     {
         var face=card.GlassShell;
         var dpi=VisualTreeHelper.GetDpi(face);
@@ -54,7 +56,7 @@ internal sealed class LiquidLens : IDisposable
         image.WritePixels(new Int32Rect(0,0,w,h),pixels,checked(w*h*4),w*4);
         if(facet){
             var mask=LiquidInkMask(lens,out int mw,out int mh);
-            if(mask==IntPtr.Zero){PaperFrame=false;InkMask=null;inkMask=null;TextInk=null;CrossingMask=null;FillMask=null;return 1;}
+            if(mask==IntPtr.Zero){PaperFrame=false;NightSelectionMask=null;InkMask=null;inkMask=null;TextInk=null;CrossingMask=null;FillMask=null;return 1;}
             if(inkMask==null || inkMask.PixelWidth!=mw || inkMask.PixelHeight!=mh){
                 inkMask=new WriteableBitmap(mw,mh,96,96,PixelFormat.Bgra32,null);
                 InkMask=new ImageBrush(inkMask){Stretch=Stretch.Fill};
@@ -65,6 +67,8 @@ internal sealed class LiquidLens : IDisposable
             var fill=LiquidFillMask(lens,out int paper);
             PaperFrame=paper!=0;
             FillMask.WritePixels(new Int32Rect(0,0,mw,mh),fill,checked(stride*mh),stride);
+            if(nightSelection && !PaperFrame)UpdateNightSelection(fill,mw,mh);
+            else NightSelectionMask=null;
             var bounds=new Int32Rect(0,0,w,h);
             if(PaperFrame)TextInk=null;
             else{
@@ -84,6 +88,18 @@ internal sealed class LiquidLens : IDisposable
             inkMask.WritePixels(new Int32Rect(0,0,mw,mh),mask,checked(stride*mh),stride);
         }
         return 1;
+    }
+    void UpdateNightSelection(IntPtr fill,int width,int height)
+    {
+        if(NightSelectionMask==null || NightSelectionMask.PixelWidth!=width || NightSelectionMask.PixelHeight!=height)
+            NightSelectionMask=new WriteableBitmap(width,height,96,96,PixelFormat.Pbgra32,null);
+        int length=checked(width*height);
+        if(nightPixels.Length!=length)nightPixels=new int[length];
+        Marshal.Copy(fill,nightPixels,0,length);
+        // Each source pixel is premultiplied white (A,A,A,A), so its bitwise
+        // complement is premultiplied white with exactly the opposite coverage.
+        for(int i=0;i<length;i++)nightPixels[i]=~nightPixels[i];
+        NightSelectionMask.WritePixels(new Int32Rect(0,0,width,height),nightPixels,width*4,0);
     }
     static void Collect(DependencyObject node,FrameworkElement face,Rect clip,List<Zone> zones,Card card)
     {
@@ -118,7 +134,7 @@ internal sealed class LiquidLens : IDisposable
     }
     public void Dispose(){
         PauseCapture();
-        Brush=null;image=null;TextInk=null;CrossingMask=null;FillMask=null;InkMask=null;inkMask=null;zones=[];layoutDirty=true;
+        Brush=null;image=null;TextInk=null;CrossingMask=null;FillMask=null;NightSelectionMask=null;nightPixels=[];InkMask=null;inkMask=null;zones=[];layoutDirty=true;
     }
     [DllImport("GlassBackdrop.dll")] static extern IntPtr LiquidCreate(IntPtr card,int width,int height);
     [DllImport("GlassBackdrop.dll")] static extern int LiquidFrame(IntPtr lens,int x,int y,int width,int height,float dpi,int flags,
