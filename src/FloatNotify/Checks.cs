@@ -37,6 +37,7 @@ internal static class Checks
         Ok(GlassPreference.Parse("paper-ink")==GlassMaterial.PaperInk,"paper ink is a distinct appearance");
         Ok(GlassPreference.Parse("pearl-ink")==GlassMaterial.PearlInk,"pearl selected answers have a distinct appearance");
         Ok(GlassPreference.Parse("moon-ink")==GlassMaterial.MoonInk,"uniform selected answers have a distinct appearance");
+        Ok(GlassPreference.Parse("snow-ink")==GlassMaterial.SnowInk,"white selected answers have a distinct appearance");
         CheckReleaseUpdates(Ok);
         CheckUpdateDownloads(Ok);
         CheckQuestionIdentity(chat,turn,Ok);
