@@ -47,7 +47,7 @@ internal sealed class LiquidLens : IDisposable
         }
         var origin=face.PointToScreen(new Point());
         int changed=LiquidFrame(lens,(int)Math.Round(origin.X),(int)Math.Round(origin.Y),width,height,(float)dpi.DpiScaleX,
-            (hud?1:0) | (facet?12|16:0),zones,zones.Length,out var pixels,out int w,out int h);
+            (hud?1:0) | (facet?12|16:0) | (card.UsesLocalPaperDetail?32:0),zones,zones.Length,out var pixels,out int w,out int h);
         if(changed<=0)return changed;
         if(image==null || image.PixelWidth!=w || image.PixelHeight!=h){
             image=new WriteableBitmap(w,h,96,96,PixelFormat.Bgra32,null);

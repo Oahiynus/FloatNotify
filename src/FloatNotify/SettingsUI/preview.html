@@ -194,7 +194,7 @@ const stage=root.querySelector(".lens-stage"), card=root.querySelector(".lens-ca
 const wall=root.querySelector(".lens-wall"), lens=root.querySelector(".lens-optics");
 let kind,material,scene;
 function usesDaylight(){return material==="daylightInk"||material==="nightfallInk";}
-function usesPaper(){return material==="paperInk"||material==="azureInk"||material==="pearlInk"||material==="moonInk"||material==="snowInk"||usesDaylight();}
+function usesPaper(){return material==="paperInk"||material==="azureInk"||material==="clearEdgeInk"||material==="pearlInk"||material==="moonInk"||material==="snowInk"||usesDaylight();}
 const code=root.querySelector(".lens-command"), fold=root.querySelector(".lens-fold");
 function setCodeExpanded(expanded){
  fold.setAttribute("aria-expanded",String(expanded));
@@ -518,7 +518,7 @@ function draw(){
  const tint=dark ? .78:doc ? .60:.53;
  const ox=Math.round(left*scale),oy=Math.round(top*scale),milkColor=[246,248,250];
  const facet=usesPaper(),returned=new Float64Array(3);
- let hasNight=false,paperStrength=0,glyphs,fillAlpha;
+ let hasNight=false,mixedPaper=false,paperStrength=0,glyphs,fillAlpha;
  if(facet){
    ambient??=measureAmbient();
    let count=0,nightCells=0;
@@ -529,8 +529,13 @@ function draw(){
      count++;
    }
    hasNight=nightCells*100>=count;
+   const at=(x,y)=>ambient[clip(oy+y,0,bh-1)*bw+clip(ox+x,0,bw-1)];
+   if(hasNight && material==="clearEdgeInk"){
+     for(let y=0;y+grid<h && !mixedPaper;y+=grid)for(let x=0;x+grid<w;x+=grid){
+       if(Math.max(at(x,y),at(x+grid,y),at(x,y+grid),at(x+grid,y+grid))<150){mixedPaper=true;break;}
+     }
+   }
    if(!hasNight&&usesPaper()){
-     const at=(x,y)=>ambient[clip(oy+y,0,bh-1)*bw+clip(ox+x,0,bw-1)];
      let floor=255;
      for(let y=0;y<h;y+=grid)for(let x=0;x<w;x+=grid){
        const x1=Math.min(x+grid,w-1),y1=Math.min(y+grid,h-1);
@@ -582,6 +587,11 @@ function draw(){
      const nightDiff=.075+.085*protect;
      diffusion=day+night*(nightDiff*(1-.18*rim)-day);
      diffusion+=edge*(.05-diffusion);
+     if(mixedPaper){
+       const amount=clip((field-178)/42,0,1);
+       const weight=amount*amount*(3-2*amount)*(1-edge)*(1-rim);
+       diffusion-=weight*Math.max(0,diffusion-(.10+.24*protect));
+     }
    }
    if(paperStrength)diffusion+=paperStrength*(1-rim)*(.10+.24*protect-diffusion);
    const midWeight=2*diffusion*(1-diffusion),softWeight=diffusion*diffusion,rawWeight=1-midWeight-softWeight;
@@ -889,7 +899,7 @@ window.renderPreview=({kind:nextKind,mat:nextMaterial,background:nextScene,rende
  root.dataset.material=material==="soft"?"soft":"crystal";
  root.classList.toggle("system",system);
  root.classList.toggle("tuned-text",usesPaper());
- root.classList.toggle("accent-answer",material==="azureInk"||material==="pearlInk"||material==="moonInk"||material==="snowInk"||usesDaylight());
+ root.classList.toggle("accent-answer",material==="azureInk"||material==="clearEdgeInk"||material==="pearlInk"||material==="moonInk"||material==="snowInk"||usesDaylight());
  root.classList.toggle("pearl-answer",material==="pearlInk");
  root.classList.toggle("moon-answer",material==="moonInk");
  root.classList.toggle("snow-answer",material==="snowInk");

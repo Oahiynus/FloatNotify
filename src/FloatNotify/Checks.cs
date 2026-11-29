@@ -40,6 +40,7 @@ internal static class Checks
         Ok(GlassPreference.Parse("snow-ink")==GlassMaterial.SnowInk,"white selected answers have a distinct appearance");
         Ok(GlassPreference.Parse("daylight-ink")==GlassMaterial.DaylightInk,"adaptive blue-white selection has a distinct appearance");
         Ok(GlassPreference.Parse("nightfall-ink")==GlassMaterial.NightfallInk,"night selection has a distinct appearance");
+        Ok(GlassPreference.Parse("clear-edge-ink")==GlassMaterial.ClearEdgeInk,"clear detail on split paper has a distinct appearance");
         CheckReleaseUpdates(Ok);
         CheckUpdateDownloads(Ok);
         CheckQuestionIdentity(chat,turn,Ok);

@@ -30,7 +30,8 @@ internal partial class Card : Window, IDisposable
     public bool AccentAnswer => (bool)GetValue(AccentAnswerProperty);
     internal bool UsesDaylightAnswer => material is GlassMaterial.DaylightInk or GlassMaterial.NightfallInk;
     internal ImageSource? NightSelectionMask => lens.NightSelectionMask;
-    bool UsesFacetSurface => material is GlassMaterial.PaperInk or GlassMaterial.AzureInk or GlassMaterial.PearlInk or GlassMaterial.MoonInk or GlassMaterial.SnowInk or GlassMaterial.DaylightInk or GlassMaterial.NightfallInk;
+    internal bool UsesLocalPaperDetail => material==GlassMaterial.ClearEdgeInk;
+    bool UsesFacetSurface => material is GlassMaterial.PaperInk or GlassMaterial.AzureInk or GlassMaterial.ClearEdgeInk or GlassMaterial.PearlInk or GlassMaterial.MoonInk or GlassMaterial.SnowInk or GlassMaterial.DaylightInk or GlassMaterial.NightfallInk;
     bool UsesPixels => material==GlassMaterial.Liquid || UsesFacetSurface;
     LucentInk? lucentInk;
     bool lensFailed;
@@ -199,7 +200,7 @@ internal partial class Card : Window, IDisposable
         Resources["ActiveAnswerGlass"]=FindResource(value switch {
             GlassMaterial.NightfallInk or GlassMaterial.DaylightInk or GlassMaterial.SnowInk=>"SnowAnswerGlass",GlassMaterial.MoonInk=>"MoonAnswerGlass",_=>"SelectedAnswerGlass"
         });
-        SetValue(AccentAnswerProperty,value is GlassMaterial.AzureInk or GlassMaterial.PearlInk or GlassMaterial.MoonInk or GlassMaterial.SnowInk or GlassMaterial.DaylightInk or GlassMaterial.NightfallInk);
+        SetValue(AccentAnswerProperty,value is GlassMaterial.AzureInk or GlassMaterial.ClearEdgeInk or GlassMaterial.PearlInk or GlassMaterial.MoonInk or GlassMaterial.SnowInk or GlassMaterial.DaylightInk or GlassMaterial.NightfallInk);
         if(AccentAnswer)Resources["ActiveAnswerTint"]=FindResource(value switch {
             GlassMaterial.NightfallInk or GlassMaterial.DaylightInk=>"DaylightAnswerTint",GlassMaterial.SnowInk=>"SnowAnswerTint",GlassMaterial.MoonInk=>"MoonAnswerTint",GlassMaterial.PearlInk=>"PearlAnswerTint",_=>"AzureAnswerTint"
         });
