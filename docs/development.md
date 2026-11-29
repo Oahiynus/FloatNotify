@@ -1,15 +1,27 @@
 # 从源码构建浮笺
 
-在 Windows x64 上准备 PowerShell 7、.NET 10 SDK、Visual Studio 的 MSVC x64 C++ 构建工具，以及带有 C++/WinRT 头文件的 Windows SDK。首次还原 WebView2 SDK 包需要访问 NuGet，打开设置窗口需要 Microsoft Edge WebView2 Runtime。
+在 Windows x64 上准备 PowerShell 7、.NET 10 SDK、Visual Studio 的 MSVC x64 C++ 构建工具，以及带有 C++/WinRT 头文件和 x64 版 `fxc.exe` 的 Windows SDK。首次还原 WebView2 SDK 包需要访问 NuGet，打开设置窗口需要 Microsoft Edge WebView2 Runtime。
+
+## 源码入口
+
+以下路径均位于 [src/FloatNotify](../src/FloatNotify/)。
+
+| 要调整的功能 | 从哪里开始 |
+| --- | --- |
+| 桌面卡片、问答和多卡排列 | [Card.xaml](../src/FloatNotify/Card.xaml) 定义原生卡片，[DirectChoices.cs](../src/FloatNotify/DirectChoices.cs) 处理选择和提交，[Resident.Deck.cs](../src/FloatNotify/Resident.Deck.cs) 管理同时到达的提醒。 |
+| 三种材质与设置预览 | [LiquidLens.cpp](../src/FloatNotify/LiquidLens.cpp) 绘制液态玻璃和清透玻璃的局部像素折射，[GlassSurface.cs](../src/FloatNotify/GlassSurface.cs) 管理磨砂玻璃背景与材质偏好。[SettingsUI/preview.html](../src/FloatNotify/SettingsUI/preview.html) 是设置页内的预览，桌面试弹走原生卡片。 |
+| 连接与诊断 | [ConnectionVerification.cs](../src/FloatNotify/ConnectionVerification.cs) 记录各类真实事件的验证，[Resident.Settings.cs](../src/FloatNotify/Resident.Settings.cs) 向设置页提供客户端状态、历史和诊断信息。 |
+| 应用内更新 | [ReleaseUpdates.cs](../src/FloatNotify/ReleaseUpdates.cs) 检查 GitHub 正式版，[UpdateInstaller.cs](../src/FloatNotify/UpdateInstaller.cs) 下载并校验附件，[InstallUpdate.ps1](../src/FloatNotify/InstallUpdate.ps1) 在原目录运行安装器并重新打开浮笺。 |
 
 ## 构建与自检
 
-从仓库根目录运行以下命令。项目将编译桌面程序和玻璃渲染 DLL，并复制设置界面资源。
+从仓库根目录运行以下命令。项目会编译桌面程序、原生玻璃渲染 DLL 和两份嵌入应用的像素着色器，并复制 WebView2 设置页。
 
 ```powershell
+$publishDir = Join-Path $PWD ('工作资料/临时构建/源码自检/' + [guid]::NewGuid().ToString('N'))
 Set-Location ./src/FloatNotify
-dotnet publish ./FloatNotify.csproj -c Release -r win-x64 --no-self-contained -o ./dist
-dotnet ./dist/FloatNotify.dll --self-test
+dotnet publish ./FloatNotify.csproj -c Release -r win-x64 --no-self-contained -o $publishDir
+dotnet (Join-Path $publishDir 'FloatNotify.dll') --self-test
 ```
 
 自检成功时，最后一行显示 `PASS`。
@@ -48,3 +60,9 @@ Get-FileHash -LiteralPath $setup -Algorithm SHA256
 接入验证保存在同目录的 `connection.json`。审批记录来自官方审批请求，问答记录来自桌面日志或会话事件，完成验证需要同时收到 Stop 和真实完成事件。修改某类事件的识别或处理约定时，同步更新 `ConnectionVerification.cs` 中对应的处理版本。设置和界面调整沿用原处理版本。
 
 启动应用后，可通过 `python ./verify_windows.py <FloatNotify.exe 的完整路径>` 复核三类卡片的位置和前台焦点。该脚本需要 Python 和 Tk，会短暂显示测试卡片，并最小化、恢复 Codex。要验证对话级的完成提示，运行 `./Verify-ChatCompletion.ps1 -Exe <程序路径> -Chat <测试对话编号>`。
+
+## 更新公开文档
+
+[项目首页](../README.md) 介绍当前正式版。[版本目录](releases/README.md) 按版本收录当时的改动和升级方法。发布新版时，核对首页的下载、校验文件和版本说明链接，并把本版加入目录。
+
+界面有变化时，从该版构建产物重新截取受影响的页面。项目图片存放在 [docs/images](images/)，使用虚构的对话、工作区和路径。材质对照固定使用同一种卡片、同一背景和同一位置，并标明来自设置预览还是桌面卡片。
