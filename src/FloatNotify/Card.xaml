@@ -33,16 +33,7 @@
   <LinearGradientBrush x:Key="SelectedAnswerGlass" StartPoint="0,0.15" EndPoint="1,0.85">
    <GradientStop Color="#DBF6FAFF"/><GradientStop Color="#ABDAEBFF" Offset="1"/>
   </LinearGradientBrush>
-  <SolidColorBrush x:Key="AzureAnswerTint" Color="#1866A8F0"/>
-  <LinearGradientBrush x:Key="PearlAnswerTint" StartPoint="0,0" EndPoint="0,1">
-   <GradientStop Color="#25F9FCFF"/><GradientStop Color="#14D8E8F6" Offset=".56"/><GradientStop Color="#18ADCBE8" Offset="1"/>
-  </LinearGradientBrush>
-  <Color x:Key="MoonAnswerColor">#FFDAE8F5</Color>
-  <SolidColorBrush x:Key="MoonAnswerGlass" Color="{StaticResource MoonAnswerColor}" Opacity=".73"/>
-  <SolidColorBrush x:Key="MoonAnswerTint" Color="{StaticResource MoonAnswerColor}" Opacity=".157"/>
-  <SolidColorBrush x:Key="SnowAnswerGlass" Color="White" Opacity=".75"/>
-  <SolidColorBrush x:Key="SnowAnswerTint" Color="White" Opacity=".17"/>
-  <SolidColorBrush x:Key="DaylightAnswerTint" Color="#B9D9FF" Opacity=".19"/>
+  <SolidColorBrush x:Key="SelectionAccent" Color="#1866A8F0"/>
   <!-- All three discs use the same drawing coordinates, including at fractional display scale. -->
   <DrawingBrush x:Key="CenteredAnswerMark" ViewboxUnits="Absolute" Viewbox="0,0,14,14">
    <DrawingBrush.Drawing><DrawingGroup>
@@ -56,9 +47,7 @@
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
     <Border x:Name="Row" CornerRadius="12" Background="{StaticResource Lens}" BorderThickness="1" BorderBrush="{StaticResource LensEdge}" Padding="11,7">
      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="14"/><ColumnDefinition/></Grid.ColumnDefinitions>
-      <Border x:Name="SelectionTint" Grid.ColumnSpan="2" Margin="-11,-7" CornerRadius="11" IsHitTestVisible="False" Background="{DynamicResource ActiveAnswerTint}" Visibility="Collapsed">
-       <Border x:Name="NightSelection" CornerRadius="11" IsHitTestVisible="False"/>
-      </Border>
+      <Border x:Name="SelectionTint" Grid.ColumnSpan="2" Margin="-11,-7" CornerRadius="11" IsHitTestVisible="False" Background="{StaticResource SelectionAccent}" Visibility="Collapsed"/>
       <StackPanel VerticalAlignment="Top" Margin="0,3,0,0"><Grid Width="14" Height="14"><Ellipse x:Name="Circle" Fill="#63FFFFFF" Stroke="#71838D"/><Ellipse x:Name="Dot" Width="8" Height="8" Fill="Transparent"/></Grid></StackPanel>
       <ContentPresenter Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="False"/>
      </Grid>
@@ -66,7 +55,7 @@
      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="#53FFFFFF"/></Trigger>
      <Trigger Property="IsChecked" Value="True">
       <Setter TargetName="Row" Property="BorderBrush" Value="#6892CF"/>
-      <Setter TargetName="Row" Property="Background" Value="{DynamicResource ActiveAnswerGlass}"/>
+      <Setter TargetName="Row" Property="Background" Value="{StaticResource SelectedAnswerGlass}"/>
       <Setter Property="Foreground" Value="#12385E"/>
       <Setter TargetName="Circle" Property="Stroke" Value="#205FB5"/>
       <Setter TargetName="Circle" Property="Fill" Value="White"/>

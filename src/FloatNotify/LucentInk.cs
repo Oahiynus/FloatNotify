@@ -46,7 +46,7 @@ internal sealed class LucentInk
             if(node is FrameworkElement e){
                 if(!e.IsVisible || e.ActualWidth<=0 || e.ActualHeight<=0 ||
                     e==card.MenuBox || (fillMask==null && (e==card.ContextBox || e is RadioButton { IsChecked:true })))return;
-                if(fillMask!=null && e is Border surface)fills!.Visit(surface,paperFrame);
+                if(fillMask!=null && e is Border surface)fills!.Visit(surface);
                 // The completion check sits on its own light badge.
                 if(e is Border { Background:SolidColorBrush fill } && fill.Color.A>=160)return;
                 DependencyProperty? property=e switch {

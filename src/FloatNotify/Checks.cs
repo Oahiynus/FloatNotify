@@ -31,15 +31,11 @@ internal static class Checks
         Ok(response.Resolves(chat,[desktop]) && !response.Resolves(chat,[sessionRef with{Id="server/0"}]) &&
             !response.Resolves(chat,[desktop with{Id="other/0"}]),"desktop replies require the matching desktop instance and request");
         Ok(!response.Resolves(chat,aliases) && response.Resolves(chat,[desktop with{CallId="call"},sessionRef]),"legacy time-linked history cannot close a structured question on an unverified receipt");
-        foreach(var old in new[]{"prism","lucent","facet","unlined","clear-ink","overlap-ink","cross-ink","deep-ink"})
-            Ok(GlassPreference.Parse(old)==GlassMaterial.PaperInk,"retired glass preference follows E: "+old);
-        Ok(GlassPreference.Parse("azure-ink")==GlassMaterial.AzureInk,"blue selected answers have a distinct appearance");
-        Ok(GlassPreference.Parse("paper-ink")==GlassMaterial.PaperInk,"paper ink is a distinct appearance");
-        Ok(GlassPreference.Parse("pearl-ink")==GlassMaterial.PearlInk,"pearl selected answers have a distinct appearance");
-        Ok(GlassPreference.Parse("moon-ink")==GlassMaterial.MoonInk,"uniform selected answers have a distinct appearance");
-        Ok(GlassPreference.Parse("snow-ink")==GlassMaterial.SnowInk,"white selected answers have a distinct appearance");
-        Ok(GlassPreference.Parse("daylight-ink")==GlassMaterial.DaylightInk,"adaptive blue-white selection has a distinct appearance");
-        Ok(GlassPreference.Parse("nightfall-ink")==GlassMaterial.NightfallInk,"night selection has a distinct appearance");
+        foreach(var old in new[]{"prism","lucent","facet","unlined","clear-ink","overlap-ink","cross-ink","deep-ink",
+                                 "paper-ink","azure-ink","pearl-ink","moon-ink","snow-ink","daylight-ink","nightfall-ink"})
+            Ok(GlassPreference.Parse(old)==GlassMaterial.ClearEdgeInk,"retired glass preference follows the final material: "+old);
+        Ok(GlassPreference.Parse("liquid")==GlassMaterial.Liquid && GlassPreference.Parse("liquid-system")==GlassMaterial.LiquidSystem
+            && GlassPreference.Parse("frosted")==GlassMaterial.Frosted,"original material preferences retain their renderers");
         Ok(GlassPreference.Parse("clear-edge-ink")==GlassMaterial.ClearEdgeInk,"clear detail on split paper has a distinct appearance");
         CheckReleaseUpdates(Ok);
         CheckUpdateDownloads(Ok);

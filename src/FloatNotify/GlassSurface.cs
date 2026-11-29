@@ -6,7 +6,7 @@ using Point = System.Windows.Point;
 
 namespace FloatNotify;
 
-internal enum GlassMaterial { Liquid, LiquidSystem, Frosted, PaperInk, AzureInk, PearlInk, MoonInk, SnowInk, DaylightInk, NightfallInk, ClearEdgeInk }
+internal enum GlassMaterial { Liquid, LiquidSystem, Frosted, ClearEdgeInk }
 
 internal static class GlassPreference
 {
@@ -17,14 +17,15 @@ internal static class GlassPreference
         catch(Exception e) when(e is IOException or UnauthorizedAccessException){return GlassMaterial.Liquid;}
     }
     internal static GlassMaterial Parse(string value) => value.Trim() switch {
-        "unlined" or "lucent" or "prism" or "facet" or "clear-ink" or "overlap-ink" or "cross-ink" or "deep-ink" or "paper-ink"=>GlassMaterial.PaperInk,
-        "azure-ink"=>GlassMaterial.AzureInk, "pearl-ink"=>GlassMaterial.PearlInk, "moon-ink"=>GlassMaterial.MoonInk, "snow-ink"=>GlassMaterial.SnowInk, "daylight-ink"=>GlassMaterial.DaylightInk, "nightfall-ink"=>GlassMaterial.NightfallInk, "clear-edge-ink"=>GlassMaterial.ClearEdgeInk,
+        "unlined" or "lucent" or "prism" or "facet" or "clear-ink" or "overlap-ink" or "cross-ink" or "deep-ink"
+            or "paper-ink" or "azure-ink" or "pearl-ink" or "moon-ink" or "snow-ink" or "daylight-ink"
+            or "nightfall-ink" or "clear-edge-ink"=>GlassMaterial.ClearEdgeInk,
         "frosted"=>GlassMaterial.Frosted, "liquid-system"=>GlassMaterial.LiquidSystem, _=>GlassMaterial.Liquid
     };
     public static void Write(GlassMaterial material)
     {
         Directory.CreateDirectory(Audit.Folder);
-        File.WriteAllText(path+".tmp",material switch {GlassMaterial.PaperInk=>"paper-ink",GlassMaterial.AzureInk=>"azure-ink",GlassMaterial.PearlInk=>"pearl-ink",GlassMaterial.MoonInk=>"moon-ink",GlassMaterial.SnowInk=>"snow-ink",GlassMaterial.DaylightInk=>"daylight-ink",GlassMaterial.NightfallInk=>"nightfall-ink",GlassMaterial.ClearEdgeInk=>"clear-edge-ink",GlassMaterial.Frosted=>"frosted",GlassMaterial.LiquidSystem=>"liquid-system",_=>"liquid"});
+        File.WriteAllText(path+".tmp",material switch {GlassMaterial.ClearEdgeInk=>"clear-edge-ink",GlassMaterial.Frosted=>"frosted",GlassMaterial.LiquidSystem=>"liquid-system",_=>"liquid"});
         File.Move(path+".tmp",path,true);
     }
 }
