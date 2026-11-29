@@ -4,9 +4,11 @@
 
 **v1.0.7 · Windows x64**　[下载安装包](https://github.com/Oahiynus/FloatNotify/releases/download/v1.0.7/FloatNotify-1.0.7-windows-x64-Setup.exe) · [下载 SHA-256 校验文件](https://github.com/Oahiynus/FloatNotify/releases/download/v1.0.7/FloatNotify-1.0.7-windows-x64-Setup.exe.sha256) · [本版更新说明](docs/releases/1.0.7.md)
 
-![清透玻璃问答卡跨在深蓝色观测手记和浅色星图之间。左侧以白字显示问题，右侧能透过卡片看到星点和连线。](docs/images/clear-glass-hero.png)
+<p align="center">
+  <img src="docs/images/clear-glass-hero.png" width="640" alt="三张清透玻璃提醒从上到下依次是完成卡、审批卡、问答卡。三张卡片完整分开，横跨深色观测手记和浅色星图。">
+</p>
 
-这是 v1.0.7 的**清透玻璃**问答卡。右上方的蓝色星图连线透过卡面，在圆角处微微弯折。左侧标题随深色背景转为白字。
+从上到下，**完成卡**告诉你「绘制秋季星图」已结束，**审批卡**列出等待许可的命令，**问答卡**让你选择结果的展示顺序。三张卡片都使用 v1.0.7 的**清透玻璃**，右侧星图的连线透过卡面，在圆角处弯折。
 
 [安装与接入](#安装与接入) · [处理桌面提醒](#处理桌面提醒) · [选择卡片外观](#选择卡片外观) · [找回最近提醒](#找回最近提醒) · [更新与卸载](#更新与卸载)
 
