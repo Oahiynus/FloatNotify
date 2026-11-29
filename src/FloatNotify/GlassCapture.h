@@ -10,15 +10,11 @@ class GlassCapture {
     inline static std::vector<GlassCapture*> attached;
     inline static std::vector<HWND> filter;
     inline static unsigned users{};
-    HWND target{}, face{}, plate{}, frame{};
+    HWND target{}, face{};
     bool initialized{}, filtered{};
     static void refresh(){
         filter.clear();
-        for(auto p:attached){
-            filter.push_back(p->face);
-            if(p->frame)filter.push_back(p->frame);
-            if(p->plate)filter.push_back(p->plate);
-        }
+        for(auto p:attached)filter.push_back(p->face);
         for(auto p:attached)
             p->filtered=MagSetWindowFilterList(p->target,MW_FILTERMODE_EXCLUDE,static_cast<int>(filter.size()),filter.data())!=FALSE;
     }
@@ -31,10 +27,10 @@ public:
     GlassCapture& operator=(const GlassCapture&)=delete;
     bool ready() const {return initialized;}
     bool usable() const {return filtered;}
-    bool attach(HWND magnifier,HWND card,HWND host,HWND backdrop=nullptr){
-        filter.reserve((attached.size()+1)*3);
+    bool attach(HWND magnifier,HWND card){
+        filter.reserve(attached.size()+1);
         attached.push_back(this);
-        target=magnifier;face=card;frame=host;plate=backdrop;
+        target=magnifier;face=card;
         refresh();
         return filtered;
     }

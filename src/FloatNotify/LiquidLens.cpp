@@ -47,7 +47,7 @@ struct SamplingWindow {
         if(!host)return false;
         child=CreateWindowW(L"Magnifier",L"",WS_CHILD|WS_VISIBLE,0,0,sw,sh,host,nullptr,nullptr,nullptr);
         if(!child)return false;
-        return MagSetImageScalingCallback(child,read) && capture.attach(child,card,nullptr);
+        return MagSetImageScalingCallback(child,read) && capture.attach(child,card);
     }
     static BOOL CALLBACK read(HWND,void* src,MAGIMAGEHEADER hdr,void*,MAGIMAGEHEADER,RECT,RECT,HRGN){
         // Windows can pass an internal HWND here. The active synchronous request owns the frame.

@@ -132,7 +132,7 @@ internal static class DiagnosticReport
                     if (shown<lastPopup) continue;
                     lastPopup=shown;
                     stamp=shown.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
-                    string renderer=Field("renderer") switch {"pixels"=>"局部像素折射","system"=>"系统合成","tint"=>"静态底色",_=>"未记录"};
+                    string renderer=Field("renderer") switch {"pixels"=>"局部像素折射","frosted"=>"磨砂模糊","system"=>"系统合成","tint"=>"静态底色",_=>"未记录"};
                     string position=Field("centered").ToLowerInvariant() switch {"true"=>"当前屏幕工作区中央","false"=>Field("face")!=""?"多卡排列":"未居中",_=>"未记录"};
                     string focus=Field("keyboardWindow") switch {"unchanged"=>"保持不变","changed"=>"已变化",_=>"未记录"};
                     var lines=new List<string>{

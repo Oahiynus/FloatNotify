@@ -107,7 +107,7 @@ html:has(#glass-answer-type-trial){scrollbar-gutter:stable}
 #glass-answer-type-trial .lens-editor{font-size:14px;min-block-size:calc(2lh + 16px);max-block-size:calc(6lh + 16px);margin-top:6px}
 #glass-answer-type-trial [data-show="question"] .lens-footer{margin-top:14px}
 </style>
-<style>html,body{width:100%;height:100%;margin:0;overflow:hidden;font:14px "Segoe UI","Microsoft YaHei UI",sans-serif}html:has(#glass-answer-type-trial){scrollbar-gutter:auto}#glass-answer-type-trial{height:100%}#glass-answer-type-trial .lens-stage{height:100%;margin:0;border-radius:0}#glass-answer-type-trial .lens-card{font-family:"Segoe UI","Microsoft YaHei UI",sans-serif}#glass-answer-type-trial.system .lens-optics{display:none}#glass-answer-type-trial.system .lens-card{background:linear-gradient(135deg,#eef6ff80,#f1ecf870);backdrop-filter:blur(15px);box-shadow:inset 0 0 0 1px #ffffffad,0 10px 25px #26344b30}button,input,textarea{font:inherit}.lens-card [hidden]{display:none!important}@media(forced-colors:none){#glass-answer-type-trial .lens-answers label:has(:checked){border-color:#6892cf;background:linear-gradient(125deg,#f6faffdb,#daebffab);box-shadow:inset 0 1px 0 #ffffffe0,0 0 0 1px #2e5fa51a;color:#12385e}#glass-answer-type-trial .lens-answers input{accent-color:#205fb5}#glass-answer-type-trial .lens-editor:focus,#glass-answer-type-trial .lens-answers label:has(input:focus-visible){border-color:#4780c1;box-shadow:inset 0 1px 0 #fff8,0 0 0 2px #b5d2f1}}</style>
+<style>html,body{width:100%;height:100%;margin:0;overflow:hidden;font:14px "Segoe UI","Microsoft YaHei UI",sans-serif}html:has(#glass-answer-type-trial){scrollbar-gutter:auto}#glass-answer-type-trial{height:100%}#glass-answer-type-trial .lens-stage{height:100%;margin:0;border-radius:0}#glass-answer-type-trial .lens-card{font-family:"Segoe UI","Microsoft YaHei UI",sans-serif}button,input,textarea{font:inherit}.lens-card [hidden]{display:none!important}@media(forced-colors:none){#glass-answer-type-trial .lens-answers label:has(:checked){border-color:#6892cf;background:linear-gradient(125deg,#f6faffdb,#daebffab);box-shadow:inset 0 1px 0 #ffffffe0,0 0 0 1px #2e5fa51a;color:#12385e}#glass-answer-type-trial .lens-answers input{accent-color:#205fb5}#glass-answer-type-trial .lens-editor:focus,#glass-answer-type-trial .lens-answers label:has(input:focus-visible){border-color:#4780c1;box-shadow:inset 0 1px 0 #fff8,0 0 0 2px #b5d2f1}}</style>
 <style>
 @media(forced-colors:none){
  #glass-answer-type-trial.accent-answer .lens-answers label:has(:checked){isolation:isolate;position:relative}
@@ -862,10 +862,9 @@ card.addEventListener("pointermove",e=>{
 });
 card.addEventListener("lostpointercapture",()=>{drag=null;});
 // Apply one complete selection before drawing, including on first entry.
-window.renderPreview=({kind:nextKind,mat:nextMaterial,background:nextScene,renderer})=>{
- const system=nextMaterial==="rim"&&renderer==="system";
+window.renderPreview=({kind:nextKind,mat:nextMaterial,background:nextScene})=>{
  const backgroundChanged=scene!==nextScene;
- if(kind===nextKind&&material===nextMaterial&&!backgroundChanged&&root.classList.contains("system")===system)return;
+ if(kind===nextKind&&material===nextMaterial&&!backgroundChanged)return;
  if(usesPaper())updateCrossFilters(null,null,null);
  if(usesPaper())unwrapTunedLabels();
  if(usesPaper())clearFacetFills();
@@ -873,13 +872,12 @@ window.renderPreview=({kind:nextKind,mat:nextMaterial,background:nextScene,rende
  kind=nextKind;material=nextMaterial;scene=nextScene;
  root.dataset.kind=kind;
  root.dataset.material=material==="soft"?"soft":"crystal";
- root.classList.toggle("system",system);
  root.classList.toggle("tuned-text",usesPaper());
  root.classList.toggle("accent-answer",usesPaper());
  resetPreview();size(true,backgroundChanged);
 };
 const ro=new ResizeObserver(()=>size());ro.observe(stage);ro.observe(card);
-if(window.parent===window)window.renderPreview({kind:"question",mat:"rim",background:"silk",renderer:"pixels"});
+if(window.parent===window)window.renderPreview({kind:"question",mat:"rim",background:"silk"});
 })();
 </script>
 </body></html>

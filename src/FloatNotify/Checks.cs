@@ -34,8 +34,8 @@ internal static class Checks
         foreach(var old in new[]{"prism","lucent","facet","unlined","clear-ink","overlap-ink","cross-ink","deep-ink",
                                  "paper-ink","azure-ink","pearl-ink","moon-ink","snow-ink","daylight-ink","nightfall-ink"})
             Ok(GlassPreference.Parse(old)==GlassMaterial.ClearEdgeInk,"retired glass preference follows the final material: "+old);
-        Ok(GlassPreference.Parse("liquid")==GlassMaterial.Liquid && GlassPreference.Parse("liquid-system")==GlassMaterial.LiquidSystem
-            && GlassPreference.Parse("frosted")==GlassMaterial.Frosted,"original material preferences retain their renderers");
+        Ok(GlassPreference.Parse("liquid")==GlassMaterial.Liquid && GlassPreference.Parse("liquid-system")==GlassMaterial.Liquid
+            && GlassPreference.Parse("frosted")==GlassMaterial.Frosted,"legacy system refraction uses the pixel lens and frosted glass stays frosted");
         Ok(GlassPreference.Parse("clear-edge-ink")==GlassMaterial.ClearEdgeInk,"clear detail on split paper has a distinct appearance");
         CheckReleaseUpdates(Ok);
         CheckUpdateDownloads(Ok);

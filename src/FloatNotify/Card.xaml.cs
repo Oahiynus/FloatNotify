@@ -48,10 +48,10 @@ internal partial class Card : Window, IDisposable
             choices?.StartReading();SyncGlass();
         }
     }
-    public string Renderer => lens.Brush!=null?"pixels":LiveBackdrop?"system":"tint";
+    public string Renderer => lens.Brush!=null?"pixels":LiveBackdrop?"frosted":"tint";
     GlassMaterial material;
     public bool LiveBackdrop {get;private set;}
-    public bool Refracting => lens.Brush!=null || backdrop.RimActive;
+    public bool Refracting => lens.Brush!=null;
     public string DisplayedTitle => DoneText.Text;
     public IntPtr Handle => new WindowInteropHelper(this).Handle;
     const double OuterMargin = 36;
@@ -236,9 +236,9 @@ internal partial class Card : Window, IDisposable
                 return;
             }
             lensFailed=true;glassTimer.Stop();lucentInk?.Clear();lens.Dispose();RestoreShell();
-            Audit.Write($"glass-pixels-unavailable reason={changed} fallback=system");
+            Audit.Write($"glass-pixels-unavailable reason={changed} fallback=tint");
         }
-        LiveBackdrop=backdrop.Place(Handle,GlassShell,material,!urgent);
+        LiveBackdrop=material==GlassMaterial.Frosted && backdrop.Place(Handle,GlassShell,!urgent);
         if(!LiveBackdrop)GlassShell.Background=Paint(material==GlassMaterial.Frosted?"#EBF1F5F8":"#DDF1F5F8");
     }
     public void ShowOfficialApproval(ApprovalDetails request)
@@ -331,7 +331,7 @@ internal partial class Card : Window, IDisposable
     }
     public void RaisePassive(){
         Native.SetWindowPos(Handle,(IntPtr)(-1),0,0,0,0,0x13);
-        if(!UsesPixels || lensFailed)SyncGlass();
+        if(material==GlassMaterial.Frosted)SyncGlass();
     }
     void OnUrgentKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {

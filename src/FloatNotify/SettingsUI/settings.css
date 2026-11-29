@@ -76,7 +76,7 @@ h2,.date { font-size: 15px; font-weight: 650; }.quiet,.subnote,.harnessHeader sm
 .seg button[aria-pressed=true] { color: var(--ink); font-weight: 650; }.seg button[aria-pressed=true]::after { content:""; position:absolute; height:2px; left:6px; right:6px; bottom:-1px; background: var(--ink); }.seg button:hover { background:#e8ecf1; }
 .surface,.events { background:var(--sheet); border:1px solid var(--hairline); border-radius:8px; overflow:hidden; }
 .row,.harnessRow { min-height:56px; padding:12px 17px; }.row strong,.harnessBody strong { font-size:14px; font-weight:620; }.row p,.harnessBody small { display:block; color:var(--muted); font-size:12px; margin-top:2px; }
-.row+.row,.row+#renderrow:not([hidden]),.harnessRow+.harnessRow { border-top:1px solid #e7eaef; }
+.row+.row,.harnessRow+.harnessRow { border-top:1px solid #e7eaef; }
 .harnessRow { display:flex; align-items:center; gap:12px; }.harnessBody { flex:1; min-width:0; }
 .switch { flex:none; position:relative; width:37px; height:22px; border-radius:15px; background:#848b98; border:1px solid #848b98; }
 .switch::before { content:""; position:absolute; width:14px; height:14px; top:3px; left:3px; background:white; border-radius:50%; }.switch[aria-checked=true] { background:#3c506f; border-color:#3c506f; }.switch[aria-checked=true]::before { left:18px; }
