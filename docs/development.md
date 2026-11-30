@@ -18,9 +18,8 @@
 从仓库根目录运行以下命令。项目会编译桌面程序、原生玻璃渲染 DLL 和两份嵌入应用的像素着色器，并复制 WebView2 设置页。
 
 ```powershell
-$publishDir = Join-Path $PWD ('工作资料/临时构建/源码自检/' + [guid]::NewGuid().ToString('N'))
-Set-Location ./src/FloatNotify
-dotnet publish ./FloatNotify.csproj -c Release -r win-x64 --no-self-contained -o $publishDir
+$publishDir = Join-Path $PWD 'dist/publish'
+dotnet publish ./src/FloatNotify/FloatNotify.csproj -c Release -r win-x64 --no-self-contained -o $publishDir
 dotnet (Join-Path $publishDir 'FloatNotify.dll') --self-test
 ```
 
@@ -28,30 +27,24 @@ dotnet (Join-Path $publishDir 'FloatNotify.dll') --self-test
 
 ## 生成并复核 x64 安装包
 
-继续在 `src/FloatNotify/` 中执行。打包需要 NSIS 3 Unicode 编译器，解包复核需要 Python 3.9 或以上版本和支持 NSIS 的 7-Zip。示例优先使用项目工作资料中的便携 NSIS，其次从 PATH 查找。示例从 PATH 查找 `7z.exe`，使用便携 7-Zip 时可将 `$sevenZip` 设为其可执行文件的完整路径。
+从仓库根目录运行以下命令。打包需要 NSIS 3 Unicode 编译器，解包复核需要 Python 3.9 或以上版本和支持 NSIS 的 7-Zip。示例从 `PATH` 查找 `makensis.exe` 和 `7z.exe`。使用便携工具时，可直接将 `$compiler` 和 `$sevenZip` 设为相应可执行文件的完整路径。
 
-将 `$taskName` 换成本轮的任务名。产物放在仓库根目录的 `工作资料/临时构建/<任务名>/` 下，每次运行都会使用新的子目录。
+每次打包都会在 `dist/` 下创建独立目录。`stage/` 存放构建中间文件，`out/` 存放安装包。
 
 ```powershell
-$repoRoot = (Resolve-Path -LiteralPath '../..').Path
-$compiler = Join-Path $repoRoot '工作资料/开发工具/NSIS/3.13/compiler/makensis.exe'
-if (-not (Test-Path -LiteralPath $compiler -PathType Leaf)) {
-    $compiler = (Get-Command makensis.exe -ErrorAction Stop).Source
-}
-$sevenZip = (Get-Command 7z.exe -ErrorAction Stop).Source
+$compiler = (Get-Command makensis.exe -CommandType Application -ErrorAction Stop).Source
+$sevenZip = (Get-Command 7z.exe -CommandType Application -ErrorAction Stop).Source
 
-$taskName = '安装包复核'
-$taskDir = Join-Path $repoRoot '工作资料/临时构建' $taskName
-$run = Join-Path $taskDir ([guid]::NewGuid().ToString('N'))
+$run = Join-Path $PWD ('dist/' + [guid]::NewGuid().ToString('N'))
 $build = Join-Path $run 'stage'
 $output = Join-Path $run 'out'
-./packaging/Build.ps1 -Compiler $compiler -BuildDirectory $build -OutputDirectory $output
+./src/FloatNotify/packaging/Build.ps1 -Compiler $compiler -BuildDirectory $build -OutputDirectory $output
 $setup = (Get-ChildItem -LiteralPath $output -File -Filter '*-Setup.exe').FullName
-python ./packaging/verify_package.py $setup $build $sevenZip
+python ./src/FloatNotify/packaging/verify_package.py $setup $build $sevenZip
 Get-FileHash -LiteralPath $setup -Algorithm SHA256
 ```
 
-`Build.ps1` 需要全新的暂存目录。它会重新编译程序、运行自检，按 `packaging/files.txt` 装入应用、项目许可证和第三方声明。仓库根目录的 `LICENSE`、`THIRD-PARTY-NOTICES.md` 与 `Notices/` 也会随直接发布的程序输出。打包时会将 WebView2 的两份声明与实际还原的 NuGet 包逐字节比对。`verify_package.py` 解包核对文件清单、逐文件哈希、架构和本机构建路径。本轮验收记录放入 `工作资料/验收/<任务名>/`，验收通过的安装包和对应的 SHA-256 校验文件按版本归入 `工作资料/发布/<版本>/`。同一版本有多轮验收时，各轮安装包分开存放，并保留正式发布所用的安装包和校验文件。
+`Build.ps1` 需要全新的暂存目录。它会重新编译程序、运行自检，按 `packaging/files.txt` 装入应用、项目许可证和第三方声明。仓库根目录的 `LICENSE`、`THIRD-PARTY-NOTICES.md` 与 `Notices/` 也会随直接发布的程序输出。打包时会将 WebView2 的两份声明与实际还原的 NuGet 包逐字节比对。`verify_package.py` 解包核对文件清单、逐文件哈希、架构和本机构建路径。复核通过后，使用该安装包的 SHA-256 生成同名的 `.sha256` 校验文件，发布时将两者一同上传到对应版本的 Release。
 
 ## 事件来源与桌面复核
 
@@ -59,7 +52,7 @@ Get-FileHash -LiteralPath $setup -Algorithm SHA256
 
 接入验证保存在同目录的 `connection.json`。审批记录来自官方审批请求，问答记录来自桌面日志或会话事件，完成验证需要同时收到 Stop 和真实完成事件。修改某类事件的识别或处理约定时，同步更新 `ConnectionVerification.cs` 中对应的处理版本。设置和界面调整沿用原处理版本。
 
-启动应用后，可通过 `python ./verify_windows.py <FloatNotify.exe 的完整路径>` 复核三类卡片的位置和前台焦点。该脚本需要 Python 和 Tk，会短暂显示测试卡片，并最小化、恢复 Codex。要验证对话级的完成提示，运行 `./Verify-ChatCompletion.ps1 -Exe <程序路径> -Chat <测试对话编号>`。
+启动应用后，在 `src/FloatNotify/` 下通过 `python ./verify_windows.py <FloatNotify.exe 的完整路径>` 复核三类卡片的位置和前台焦点。该脚本需要 Python 和 Tk，会短暂显示测试卡片，并最小化、恢复 Codex。要验证对话级的完成提示，运行 `./Verify-ChatCompletion.ps1 -Exe <程序路径> -Chat <测试对话编号>`。
 
 ## 更新公开文档
 
